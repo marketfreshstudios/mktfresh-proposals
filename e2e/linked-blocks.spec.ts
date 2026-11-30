@@ -724,3 +724,25 @@ test("deleting an image in a saved group removes only that member and undo resto
     )
     .toBe(2);
 });
+
+test("the saved block editor can delete the block", async ({ page }) => {
+  const f = await fixture(page);
+  const row: SavedBlock = {
+    id: crypto.randomUUID(),
+    name: "Old intro",
+    block: { id: crypto.randomUUID(), type: "paragraph", text: "Hello" },
+    version: 1,
+  };
+  await f.repo.put("content_library", row);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/studio/blocks/${row.id}`);
+  const remove = page.getByRole("button", { name: "Delete", exact: true });
+  await expect(remove).toBeVisible();
+  await shot(page, "saved-block-editor-delete-1440");
+  await remove.click();
+  await page.getByRole("button", { name: "Delete block", exact: true }).click();
+  await expect(page).toHaveURL(/\/studio\/templates\?view=blocks$/);
+  expect(
+    (await f.repo.entities<SavedBlock>("content_library")).map((r) => r.id),
+  ).not.toContain(row.id);
+});

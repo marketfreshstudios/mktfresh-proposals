@@ -2104,6 +2104,13 @@ function TemplatesStudioContent({
             <>
               <Button
                 className="studio-desktop-action"
+                onClick={() => void deleteSaved()}
+                disabled={readOnly}
+              >
+                Delete
+              </Button>
+              <Button
+                className="studio-desktop-action"
                 onClick={() => void duplicateSaved()}
                 disabled={readOnly}
               >
@@ -3232,7 +3239,20 @@ function TemplatesStudioContent({
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => void duplicateSaved()}>Duplicate</Button>
+                <>
+                  <Button
+                    onClick={() => void deleteSaved()}
+                    disabled={readOnly}
+                  >
+                    Delete
+                  </Button>
+                  <Button
+                    onClick={() => void duplicateSaved()}
+                    disabled={readOnly}
+                  >
+                    Duplicate
+                  </Button>
+                </>
               )}
             </div>
           ) : undefined
