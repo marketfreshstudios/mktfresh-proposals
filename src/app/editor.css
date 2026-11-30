@@ -10234,20 +10234,21 @@ dialog.foundation-sheet.block-style-sheet {
    block (owner, 30 Nov). It fades out once approved. */
 .editor-ai-approve.editor-ai-approve {
   position: absolute;
-  left: calc(100% + 8px);
+  /* Fits inside the narrowest page margin (52px), so it never widens the page. */
+  left: calc(100% + 6px);
   top: 2px;
   z-index: 16;
-  width: calc(var(--page-margin-right, 72px) - 16px);
-  min-width: 48px;
+  width: 44px;
   margin: 0;
+  overflow: hidden;
   display: flex;
   /* Overrides the shared full-row checkbox label (review-polish.css). */
   flex-direction: column !important;
   align-items: center !important;
   gap: 4px !important;
   text-align: center;
-  font: 600 11px/13px var(--font-ui);
-  color: var(--editor-ai-check, #6b4fbb);
+  font: 600 10px/12px var(--font-ui);
+  color: var(--editor-review-marker, var(--editor-ai-check, #6b4fbb));
   cursor: pointer;
   user-select: none;
 }
@@ -10255,7 +10256,10 @@ dialog.foundation-sheet.block-style-sheet {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--editor-ai-check, #6b4fbb) !important;
+  accent-color: var(
+    --editor-review-marker,
+    var(--editor-ai-check, #6b4fbb)
+  ) !important;
   cursor: pointer;
 }
 .editor-ai-approve:has(input:disabled) {

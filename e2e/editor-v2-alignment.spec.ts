@@ -415,7 +415,7 @@ test("edit bar and insertion/style menus use the measured prototype typography",
   ).toHaveCSS("font-size", "12px");
   await expect(block.locator(".editor-ai-approve")).toHaveCSS(
     "font-size",
-    "11px",
+    "10px",
   );
   await bar.getByRole("button", { name: "Text style", exact: true }).click();
   for (const [name, size] of [
