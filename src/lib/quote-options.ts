@@ -139,22 +139,3 @@ export function applyQuoteVisibility(quote: Quote, before?: Quote): Quote {
   for (const item of next) apply(item);
   return next;
 }
-
-/** Editor-only notes. These describe the dependency without exposing hidden prices. */
-export function conditionalGroupNotes(quote: Quote) {
-  return [...choiceGroups(quote).entries()].flatMap(([id, group]) => {
-    const target = conditionTarget(quote, group[0]);
-    if (
-      !target ||
-      !group.every((item) => conditionTarget(quote, item)?.id === target.id)
-    )
-      return [];
-    return [
-      {
-        id,
-        label: choiceGroupLabel(group[0]),
-        text: `Shows when ${target.name} is chosen`,
-      },
-    ];
-  });
-}

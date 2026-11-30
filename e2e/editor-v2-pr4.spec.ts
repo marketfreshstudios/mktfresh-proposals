@@ -318,7 +318,7 @@ test("sent editor publishes on its existing link, keeps invalid work off the cli
     "This saved text is live on the same link.",
   );
   await expect(
-    page.getByRole("heading", { name: "Your investment" }),
+    page.locator("#proposal-document .flow-quote").first(),
   ).toBeVisible();
   await page.goto(`/proposals/${sent.id}?view=send&focus=readiness`);
   await expect(

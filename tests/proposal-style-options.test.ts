@@ -31,8 +31,10 @@ it("preserves the old frozen style map and Cards HTML while new default drafts u
   expect(hash(documentStyleCss(styles))).toBe(
     "a26892ad20506af9a242fadcc65769dbc1dfbf46f8953b025d0a1420ad81b7f5",
   );
+  // 30 Nov (owner): the table no longer prints its own "Your investment"
+  // title or the "Totals update" line; the section heading names it.
   expect(hash(documentQuote([], "USD"))).toBe(
-    "b0d71e645450d3b2971fba163a76d4b86ac99fdb69d11264c229323f7b9864ac",
+    "e916e50abddc8f2037126432f2099e17642e0f2bcafd6b62d6450f3311b2c18d",
   );
   expect(StyleOverridesSchema.parse({})).toEqual({});
 });

@@ -25,7 +25,7 @@ export function documentQuote(
   layout: "cards" | "table" = "cards",
 ) {
   if (layout === "table")
-    return `<section class="print-pricing-table"><h2>Your investment</h2><p>Optional items are your choice. Totals update as you go.</p>${quoteTableHtml(quote, currency, cents)}${documentTotalsHtml(quote, currency, cents)}</section>`;
+    return `<section class="print-pricing-table">${quoteTableHtml(quote, currency, cents)}${documentTotalsHtml(quote, currency, cents)}</section>`;
   const items = orderedItems(visibleQuote(quote)),
     units = Array.from(new Set(items.map((i) => i.choice_group_id ?? i.id))),
     fmt = (n: number) => formatMoney(n, currency, cents);
@@ -45,9 +45,7 @@ export function documentQuote(
       ? `<section class="flow-choice-group print-choice-group" data-print-unit="${esc(group[0].id)}"><h3${group[0].choice_group_label ? ' style="overflow-wrap:anywhere"' : ""}>${esc(printedChoiceGroupLabel(group[0]))}</h3>${group.map(row).join("")}</section>`
       : `<section class="print-pricing-unit" data-print-unit="${esc(group[0].id)}">${row(group[0])}</section>`;
   });
-  const heading =
-    "<h2>Your investment</h2><p>Optional items are your choice. Totals update as you go.</p>";
-  return `<section class="print-pricing-table"><section class="print-pricing-intro">${heading}${rendered[0] ?? ""}</section>${rendered.slice(1).join("")}${documentTotalsHtml(quote, currency, cents)}</section>`;
+  return `<section class="print-pricing-table"><section class="print-pricing-intro">${rendered[0] ?? ""}</section>${rendered.slice(1).join("")}${documentTotalsHtml(quote, currency, cents)}</section>`;
 }
 export function quoteTotalValues(quote: Quote) {
   const lines = quoteSublines(quote);
