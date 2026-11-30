@@ -87,7 +87,23 @@
 .ink-clay .saved-block-table > :is(.studio-table-head, .studio-table-row) {
   grid-template-columns:
     minmax(0, 2fr) 64px minmax(110px, 1fr) minmax(0, 1fr)
-    44px;
+    136px;
+}
+.saved-block-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.saved-block-actions > .table-row-action {
+  width: auto;
+}
+/* Open keeps covering the row; Duplicate and Delete sit above it. */
+.ink-clay
+  .saved-block-table
+  .saved-block-actions
+  > .table-row-action:last-child {
+  position: static;
 }
 .ink-clay .saved-preview-table > :is(.studio-table-head, .studio-table-row) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 44px;
@@ -121,9 +137,9 @@
 }
 @media (max-width: 699px) {
   .ink-clay .saved-block-table > .studio-table-row {
-    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
-  .ink-clay .saved-block-table .studio-table-row > .table-row-action {
+  .ink-clay .saved-block-table .studio-table-row > .saved-block-actions {
     grid-column: 2;
     grid-row: 1 / span 2;
   }

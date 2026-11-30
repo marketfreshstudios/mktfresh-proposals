@@ -10,7 +10,7 @@ import {
   StaffTableOpen,
 } from "./staff-table";
 import { StarterCardMenu } from "./starter-library";
-import type { Template } from "../lib/model";
+import type { SavedBlock, Template } from "../lib/model";
 import { studioDate, templateUsage } from "../lib/studio-v3";
 import { StudioFilters } from "./studio-v3";
 import { useEffect, useState } from "react";
@@ -30,6 +30,9 @@ import { confirmDialog } from "./dialog-actions";
 import { withCount } from "../lib/count-label";
 import { TemplateWarnings } from "./template-warnings";
 import { useStaffDates } from "./staff-account-context";
+import { TableRowAction } from "./table-row-action";
+import { duplicateBlock } from "../lib/editor-document";
+import { Copy, Trash2 } from "lucide-react";
 const blockType = (b: Block) =>
   b.type === "contract"
     ? "Contract clause"
@@ -141,7 +144,68 @@ export function StudioTemplateList({
       ? `Edited ${personal ? staffDate(e.created_at) : studioDate(e.created_at)} | ${data?.staff.find((m) => e.actor === `staff:${m.user_id}`)?.display_name ?? "Staff"}`
       : "Default";
   const lastEdit = (id: string) => editLabel(edited(id));
-  const library = data?.library ?? [];
+  const [libraryRefresh, setLibraryRefresh] = useState<{
+    source: Data["library"] | undefined;
+    rows: SavedBlock[];
+  }>();
+  const library =
+    libraryRefresh && libraryRefresh.source === data?.library
+      ? libraryRefresh.rows
+      : (data?.library ?? []);
+  const refreshLibrary = async () =>
+    setLibraryRefresh({
+      source: data?.library,
+      rows: await api<SavedBlock[]>("/api/content_library"),
+    });
+  const [blockBusy, setBlockBusy] = useState<string>();
+  async function duplicateSaved(value: SavedBlock) {
+    setBlockBusy(value.id);
+    setError(undefined);
+    try {
+      await post("/api/content_library", {
+        id: crypto.randomUUID(),
+        name: `${value.name} copy`,
+        block: duplicateBlock(value.block),
+        ...(value.type === "group"
+          ? { type: "group", blocks: value.blocks?.map(duplicateBlock) }
+          : {}),
+      });
+      await refreshLibrary();
+    } catch (e) {
+      setError({
+        title: "Could not duplicate block",
+        message: e instanceof Error ? e.message : "Try again.",
+      });
+    } finally {
+      setBlockBusy(undefined);
+    }
+  }
+  async function deleteSaved(value: SavedBlock) {
+    const linked = value.used_in?.templates.length ?? 0;
+    if (
+      !(await confirmDialog({
+        title: `Delete block “${value.name}”?`,
+        description: `Used in ${withCount(linked, "linked template")}. Removes it from Saved blocks and unlinks those copies. Copies already in templates and proposals stay as they are.`,
+        confirmLabel: "Delete block",
+        cancelLabel: "Cancel",
+        destructive: true,
+      }))
+    )
+      return;
+    setBlockBusy(value.id);
+    setError(undefined);
+    try {
+      await api(`/api/content_library/${value.id}`, { method: "DELETE" });
+      await refreshLibrary();
+    } catch (e) {
+      setError({
+        title: "Could not delete block",
+        message: e instanceof Error ? e.message : "Try again.",
+      });
+    } finally {
+      setBlockBusy(undefined);
+    }
+  }
   const items = library.filter(
     (b) =>
       (!query || b.name.toLowerCase().includes(query.toLowerCase())) &&
@@ -399,7 +463,7 @@ export function StudioTemplateList({
             <StaffSectionHeading
               action={
                 <a href="/studio/templates?view=blocks">
-                  See all {data.library.length}
+                  See all {library.length}
                 </a>
               }
             >
@@ -450,7 +514,7 @@ export function StudioTemplateList({
               "Group",
             ].map((t) => ({
               value: t,
-              label: `${t} | ${data.library.filter((b) => t === "All" || (b.type === "group" ? "Group" : blockType(b.block)) === t).length}`,
+              label: `${t} | ${library.filter((b) => t === "All" || (b.type === "group" ? "Group" : blockType(b.block)) === t).length}`,
             }))}
           />
           <StaffTable className="studio-data-table saved-block-table">
@@ -484,16 +548,50 @@ export function StudioTemplateList({
                   </span>
                   <span>{use}</span>
                   <span>{lastEdit(b.id)}</span>
-                  <StaffTableOpen
-                    href={`/studio/blocks/${b.id}`}
-                    label={`Open ${b.name}`}
-                  />
+                  <div
+                    className="saved-block-actions"
+                    role="group"
+                    aria-label={`${b.name} actions`}
+                  >
+                    <TableRowAction label="Duplicate">
+                      {(hint) => (
+                        <button
+                          className="btn icon-only table-icon-action"
+                          type="button"
+                          aria-label={`Duplicate ${b.name}`}
+                          aria-describedby={hint}
+                          disabled={readOnly || !!blockBusy}
+                          onClick={() => void duplicateSaved(b)}
+                        >
+                          <Copy size={18} aria-hidden="true" />
+                        </button>
+                      )}
+                    </TableRowAction>
+                    <TableRowAction label="Delete">
+                      {(hint) => (
+                        <button
+                          className="btn icon-only table-icon-action"
+                          type="button"
+                          aria-label={`Delete ${b.name}`}
+                          aria-describedby={hint}
+                          disabled={readOnly || !!blockBusy}
+                          onClick={() => void deleteSaved(b)}
+                        >
+                          <Trash2 size={18} aria-hidden="true" />
+                        </button>
+                      )}
+                    </TableRowAction>
+                    <StaffTableOpen
+                      href={`/studio/blocks/${b.id}`}
+                      label={`Open ${b.name}`}
+                    />
+                  </div>
                 </div>
               );
             })}
             {!items.length && (
               <StaffTableEmpty>
-                {data.library.length
+                {library.length
                   ? "No matching blocks."
                   : "No saved blocks yet. Select any block in a proposal or template and choose ⋯ › Save for reuse."}
               </StaffTableEmpty>

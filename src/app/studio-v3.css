@@ -433,7 +433,7 @@
   padding: 16px 20px;
 }
 .saved-block-table > :is(a, div) {
-  grid-template-columns: minmax(0, 2fr) 150px 130px minmax(0, 1fr) 12px;
+  grid-template-columns: minmax(0, 2fr) 150px 130px minmax(0, 1fr) 136px;
 }
 .saved-block-table .saved-block-phone-summary {
   display: none;
@@ -2575,11 +2575,6 @@
     display: flex;
   }
 }
-
-
-
-
-
 
 .workspace-business-group {
   border-top: 1px solid var(--border);

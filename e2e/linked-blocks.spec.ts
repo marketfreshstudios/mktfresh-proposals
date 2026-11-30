@@ -16,6 +16,10 @@ async function fixture(page: Page) {
     try {
       const req = route.request(),
         all = await f.repo.entities<SavedBlock>("content_library");
+      if (req.method() === "DELETE") {
+        await f.repo.removeSavedBlock(req.url().split("/").pop()!);
+        return route.fulfill({ json: { deleted: true } });
+      }
       if (req.method() === "POST") {
         const raw = req.postDataJSON(),
           before = all.find((r) => r.id === raw.id) ?? null;
@@ -393,6 +397,26 @@ test("saved group mini document shows Used in and save scope; phone select mode 
   await expect(groupRow).toContainText("Group | 2 blocks");
   await expect(groupRow).toContainText("In 1 template");
   await shot(page, "group-list-1440");
+  await groupRow
+    .getByRole("button", { name: "Duplicate Shared story", exact: true })
+    .click();
+  const copyRow = page
+    .locator(".saved-block-table .studio-table-row")
+    .filter({ hasText: "Shared story copy" });
+  await expect(copyRow).toContainText("Group | 2 blocks");
+  await shot(page, "saved-block-actions-1440");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await shot(page, "saved-block-actions-375");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await copyRow
+    .getByRole("button", { name: "Delete Shared story copy", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Delete block", exact: true }).click();
+  await expect(copyRow).toHaveCount(0);
+  await expect(groupRow).toHaveCount(1);
+  expect(
+    (await f.repo.entities<SavedBlock>("content_library")).map((r) => r.name),
+  ).not.toContain("Shared story copy");
   await page.goto(`/proposals/${f.draft.id}`);
   await page.setViewportSize({ width: 375, height: 812 });
   const first = page

@@ -277,7 +277,12 @@ test.describe("Staff content surfaces", () => {
     await expect(open).toHaveCSS("width", "44px");
     await expect(open).toHaveCSS("height", "44px");
     await open.focus();
-    await expect(blocks.getByRole("tooltip").first()).toBeVisible();
+    await expect(
+      blocks
+        .getByRole("tooltip")
+        .filter({ hasText: /^Open / })
+        .first(),
+    ).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/studio\/blocks\//);
     await surface(page.locator(".editor-sidepanel"));
