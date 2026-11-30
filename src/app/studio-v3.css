@@ -2599,3 +2599,14 @@
 .workspace-section {
   min-width: 0;
 }
+.connector-address {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font: 500 14px/20px var(--font-mono, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+.assistant-connections .staff-table-row {
+  align-items: center;
+}

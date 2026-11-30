@@ -1878,6 +1878,8 @@ async function handleRoute(
             .map((r) => ({
               id: r.id,
               name: r.data.connector_name,
+              user_name: r.data.user_name,
+              created_at: r.data.created_at,
               scopes: r.data.scopes,
               last_used: r.data.last_used,
               revoked: r.data.revoked,

@@ -3709,7 +3709,16 @@ export function ConnectionsStudio({
               label: "Assistants",
               value: connected.length,
               detail:
-                connected.map((a) => a.name).join(", ") || "No active grants",
+                Object.entries(
+                  connected.reduce<Record<string, number>>(
+                    (n, a) => ({ ...n, [a.name]: (n[a.name] ?? 0) + 1 }),
+                    {},
+                  ),
+                )
+                  .map(([name, count]) =>
+                    count > 1 ? `${name} (${count})` : name,
+                  )
+                  .join(", ") || "No active connections",
             },
             {
               label: "Permissions",
@@ -3731,7 +3740,7 @@ export function ConnectionsStudio({
               </div>
               <dl>
                 <ConnectionFact label="Connector address">
-                  <code className="endpoint">
+                  <code className="connector-address">
                     {data.mcp_url ?? `${data.app_url}/mcp`}
                   </code>
                 </ConnectionFact>
@@ -4009,41 +4018,71 @@ export function ConnectionsLoading() {
 }
 
 function AssistantConnections({ data, run }: { data: Data; run: Runner }) {
+  const when = (value: string) =>
+    new Date(value).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      ...(new Date(value).getFullYear() === new Date().getFullYear()
+        ? {}
+        : { year: "numeric" }),
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  const rows = [...data.assistants]
+    .filter((a) => !a.revoked)
+    .sort((a, b) =>
+      (b.last_used ?? b.created_at ?? "").localeCompare(
+        a.last_used ?? a.created_at ?? "",
+      ),
+    );
   return (
     <ConnectionPanel title="Connected assistants">
-      {data.assistants.length ? (
-        <ul className="connection-activity" role="list">
-          {data.assistants.map((a) => (
-            <li key={a.id}>
+      {rows.length ? (
+        <StaffTable
+          inline
+          density="compact"
+          className="connection-activity assistant-connections"
+        >
+          {rows.map((a) => (
+            <div className="staff-table-row" key={a.id}>
               <span>
-                <strong>{a.name}</strong>
+                <strong>
+                  {a.name}
+                  {a.user_name ? ` | ${a.user_name}` : ""}
+                </strong>
                 <small>
-                  {a.revoked
-                    ? "Access revoked"
-                    : a.last_used
-                      ? `Last connected ${new Date(a.last_used).toLocaleString()}`
-                      : "Has not connected yet"}
+                  {a.last_used
+                    ? `Last used ${when(a.last_used)}`
+                    : "Not used yet"}
                 </small>
               </span>
-              {!a.revoked && (
-                <Button
-                  variant="danger"
-                  onClick={() =>
-                    run(
+              <Button
+                aria-label={`Revoke ${a.name}${a.user_name ? ` for ${a.user_name}` : ""}${a.last_used ? `, last used ${when(a.last_used)}` : ""}`}
+                onClick={async () => {
+                  if (
+                    await confirmDialog({
+                      title: `Revoke ${a.name}${a.user_name ? ` for ${a.user_name}` : ""}?`,
+                      description:
+                        "It loses access to this workspace right away. Connect it again from Claude or ChatGPT to restore it.",
+                      confirmLabel: "Revoke",
+                      cancelLabel: "Cancel",
+                      destructive: true,
+                    })
+                  )
+                    await run(
                       () => post(`/api/assistants/${a.id}/revoke`),
                       "Assistant access revoked",
-                    )
-                  }
-                >
-                  Revoke {a.name}
-                </Button>
-              )}
-            </li>
+                    );
+                }}
+              >
+                Revoke
+              </Button>
+            </div>
           ))}
-        </ul>
+        </StaffTable>
       ) : (
         <p className="connection-panel-body muted">
-          New connections appear after authorization.
+          New connections appear after you approve access in Claude or ChatGPT.
         </p>
       )}
     </ConnectionPanel>
