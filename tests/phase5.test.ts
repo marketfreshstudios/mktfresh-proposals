@@ -77,6 +77,8 @@ describe("workspace calendar expiry", () => {
   it("does not expire a proposal until that workspace day actually ends", async () => {
     const { service, draft, repo, settings } = await setup();
     const deadline = endOfDay("2026-11-28", settings.timezone);
+    // Fixed clock: the deadline is in the future when the proposal is sent.
+    service.clock = () => new Date("2026-11-20T12:00:00Z");
     const p = await service.edit(
       draft.id,
       { revision: draft.revision, valid_until: deadline },
