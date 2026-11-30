@@ -178,13 +178,23 @@ it("normal validation, duplicate detection, staff authorization and connector cl
     f.service.updateClient({ ...before.client, email: duplicate.email }, staff),
   ).rejects.toThrow("already exists");
   await expect(
-    f.service.updateClient(before.client, { ...staff, actor: "ai:test" }),
+    f.service.updateClient(before.client, { ...staff, actor: "client" }),
   ).rejects.toMatchObject({ status: 403 });
+  // An assistant's contact change reaches drafts, never a sent proposal.
+  const sent = await f.service.send(f.draft.id, staff);
+  await expect(
+    f.service.updateClient(
+      { ...sent.client, email: "assistant@example.test" },
+      { ...staff, actor: "ai:test" },
+    ),
+  ).rejects.toMatchObject({ status: 409 });
+  const unchanged = (await f.repo.get(sent.id))!;
+  expect(unchanged.client.email).toBe(sent.client.email);
   await saveClient(f.repo, {
     ...before.client,
     email: "connector@example.test",
   });
-  expect(await f.repo.get(before.id)).toEqual(before);
+  expect(await f.repo.get(before.id)).toEqual(unchanged);
 });
 
 it("a concurrent signature aborts the whole staff contact transaction without overwriting any proposal or client", async () => {
