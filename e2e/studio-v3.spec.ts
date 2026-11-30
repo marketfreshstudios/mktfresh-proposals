@@ -1232,18 +1232,26 @@ test("Workspace › Writing style starts from Yeswell's rules and saves edits", 
     name: "Writing style",
     exact: true,
   });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(style).toHaveValue(/^Write like a person at this business/);
   await expect(page.getByText("Yeswell's starting rules.")).toBeVisible();
-  await capture(page, "workspace-writing-style-1440", false);
+  await expect(page.getByText("Changes save automatically")).toHaveCount(0);
+  await expect(save).toBeDisabled();
   await style.fill("Short sentences. No exclamation marks.");
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await capture(page, "workspace-writing-style-1440", false);
+  expect(f.settings.writing_style ?? "").toBe("");
+  await save.click();
   await expect
     .poll(() => f.settings.writing_style)
     .toBe("Short sentences. No exclamation marks.");
+  await expect(save).toBeDisabled();
   await page
-    .getByRole("button", { name: "Reset to Yeswell's rules", exact: true })
+    .getByRole("button", { name: "Reset to default", exact: true })
     .click();
-  await expect.poll(() => f.settings.writing_style).toBe("");
   await expect(style).toHaveValue(/^Write like a person at this business/);
+  await save.click();
+  await expect.poll(() => f.settings.writing_style).toBe("");
 });
 
 test("AI assistants lists each connection with who connected it and when", async ({
