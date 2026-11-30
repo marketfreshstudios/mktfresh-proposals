@@ -966,11 +966,11 @@
   gap: 24px;
   min-width: 0;
 }
-.ink-clay .client-record-side .card {
+.ink-clay .client-record-columns .client-side-section > .card {
   border-radius: var(--radius-card);
   padding: var(--space-5);
 }
-.ink-clay .client-record-side :is(.client-contact-card, .client-notes) > h2 {
+.ink-clay .client-record-columns :is(.client-contact-card, .client-notes) > h2 {
   margin: 0;
 }
 .ink-clay .client-contact-card dl {
@@ -1017,11 +1017,11 @@
   display: block;
   padding: 8px 12px;
 }
-.client-record-side .customer-candidates {
+.client-record-columns .customer-candidates {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.client-record-side .stripe-candidate {
+.client-record-columns .stripe-candidate {
   min-width: 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -1030,6 +1030,29 @@
   background: transparent;
 }
 @media (min-width: 1100px) {
+  /* Contact details lead the record: one row of labeled values. */
+  .ink-clay .client-record-main .client-contact-card dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 24px;
+  }
+  .ink-clay .client-record-main .client-contact-card dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 4px;
+    padding: 0;
+    border-top: 0;
+  }
+  .ink-clay .client-record-main .client-contact-card dt {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .ink-clay .client-record-main .client-contact-card dd {
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .ink-clay .client-record-main .client-contact-card dl > div:last-child {
+    grid-column: span 2;
+  }
   .ink-clay
     .client-proposals
     .with-row-actions
