@@ -25,6 +25,13 @@ import { isDeepStrictEqual } from "node:util";
 import { sameClientContact, unsignedClientProposal } from "./clients";
 import { LOCAL_WORKSPACE_ID } from "./workspace";
 import {
+  claimLock,
+  EDITOR_LOCK_TTL_SECONDS,
+  type EditorDocKind,
+  type EditorLock,
+  type EditorLockClaim,
+} from "./editor-lock";
+import {
   projectReportProposal,
   type ReportEngagement,
   type ReportFacts,
@@ -117,6 +124,14 @@ export interface Repository {
     audit: Audit,
   ): Promise<boolean>;
   readonly workspaceId: string;
+  /** Claim or renew the soft editing lock; returns the lock as it stands. */
+  claimEditorLock(claim: EditorLockClaim): Promise<EditorLock>;
+  editorLock(kind: EditorDocKind, id: string): Promise<EditorLock | null>;
+  releaseEditorLock(
+    kind: EditorDocKind,
+    id: string,
+    session: string,
+  ): Promise<void>;
   replaceStarter(
     expected: Template,
     replacement: Template,
@@ -177,6 +192,28 @@ type ReportFactRequest = Partial<
 
 export class MemoryRepository implements Repository {
   constructor(public readonly workspaceId = LOCAL_WORKSPACE_ID) {}
+  // Locks are presence only: kept in memory, never persisted.
+  editorLocks = new Map<string, EditorLock>();
+  lockClock = () => Date.now();
+  async claimEditorLock(claim: EditorLockClaim) {
+    const key = `${this.workspaceId}:${claim.kind}:${claim.doc_id}`;
+    const next = claimLock(
+      this.editorLocks.get(key) ?? null,
+      claim,
+      this.lockClock(),
+    );
+    this.editorLocks.set(key, next);
+    return structuredClone(next);
+  }
+  async editorLock(kind: EditorDocKind, id: string) {
+    const lock = this.editorLocks.get(`${this.workspaceId}:${kind}:${id}`);
+    return lock ? structuredClone(lock) : null;
+  }
+  async releaseEditorLock(kind: EditorDocKind, id: string, session: string) {
+    const key = `${this.workspaceId}:${kind}:${id}`;
+    if (this.editorLocks.get(key)?.session === session)
+      this.editorLocks.delete(key);
+  }
   rows = new Map<string, Proposal>();
   retiredDraftEvidence = new Map<string, Pick<Proposal, "events" | "files">>();
   catalog = new Map<EntityTable, Map<string, unknown>>();
@@ -1697,6 +1734,40 @@ export class SupabaseRepository implements Repository {
     public db: SupabaseClient,
     public readonly workspaceId = LOCAL_WORKSPACE_ID,
   ) {}
+  async claimEditorLock(claim: EditorLockClaim) {
+    const { data, error } = await this.db.rpc("claim_editor_lock", {
+      p_workspace: this.workspaceId,
+      p_kind: claim.kind,
+      p_doc: claim.doc_id,
+      p_session: claim.session,
+      p_user: claim.user_id,
+      p_name: claim.user_name,
+      p_force: claim.force,
+      p_ttl_seconds: EDITOR_LOCK_TTL_SECONDS,
+    });
+    if (error) throw error;
+    return (Array.isArray(data) ? data[0] : data) as EditorLock;
+  }
+  async editorLock(kind: EditorDocKind, id: string) {
+    const { data, error } = await this.db
+      .from("editor_locks")
+      .select("*")
+      .eq("workspace_id", this.workspaceId)
+      .eq("doc_kind", kind)
+      .eq("doc_id", id)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as EditorLock | null) ?? null;
+  }
+  async releaseEditorLock(kind: EditorDocKind, id: string, session: string) {
+    const { error } = await this.db.rpc("release_editor_lock", {
+      p_workspace: this.workspaceId,
+      p_kind: kind,
+      p_doc: id,
+      p_session: session,
+    });
+    if (error) throw error;
+  }
   async saveReassignments(documents: Proposal[], actor: Actor) {
     const { error } = await this.db.rpc("reassign_proposals", {
       target_workspace: this.workspaceId,

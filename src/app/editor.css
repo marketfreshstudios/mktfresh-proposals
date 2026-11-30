@@ -2306,6 +2306,13 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
+.editor-notice-lock {
+  background: var(--info-soft);
+  color: var(--info);
+}
+.editor-notice-lock > span {
+  white-space: normal;
+}
 .editor-notice-recovered {
   background: var(--warning-soft);
   color: var(--warning);
