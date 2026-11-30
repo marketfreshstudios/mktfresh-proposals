@@ -127,6 +127,8 @@ export type Data = {
   assistants: {
     id: string;
     name: string;
+    user_name?: string;
+    created_at?: string;
     scopes: string[];
     last_used: string | null;
     revoked: boolean;

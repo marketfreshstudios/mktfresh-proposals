@@ -1245,3 +1245,59 @@ test("Workspace › Writing style starts from Yeswell's rules and saves edits", 
   await expect.poll(() => f.settings.writing_style).toBe("");
   await expect(style).toHaveValue(/^Write like a person at this business/);
 });
+
+test("AI assistants lists each connection with who connected it and when", async ({
+  page,
+}) => {
+  await fixture(page);
+  const now = Date.now();
+  await page.route("**/api/assistants", (route) =>
+    route.fulfill({
+      json: [
+        ["Claude", "Jonathan", 2],
+        ["Claude", "Franz", 30],
+        ["ChatGPT", "Jonathan", 600],
+        ["Claude", "Jonathan", 9000, true],
+      ].map(([name, user, minutes, revoked]) => ({
+        id: crypto.randomUUID(),
+        name,
+        user_name: user,
+        scopes: ["proposals:read", "proposals:draft"],
+        revoked: !!revoked,
+        last_used: new Date(now - (minutes as number) * 60000).toISOString(),
+      })),
+    }),
+  );
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/studio/connections?view=assistants");
+    const list = page.locator(".assistant-connections");
+    await expect(list.locator(".staff-table-row")).toHaveCount(3);
+    await expect(list.locator(".staff-table-row").first()).toContainText(
+      "Claude | Jonathan",
+    );
+    await expect(list.locator(".staff-table-row").first()).toContainText(
+      "Last used",
+    );
+    if (width === 1440)
+      await expect(page.getByText("Claude (2), ChatGPT")).toBeVisible();
+    const address = page.locator(".connector-address");
+    const fact = address.locator(
+      "xpath=ancestor::*[contains(@class,'connection-fact')]",
+    );
+    const a = (await address.boundingBox())!,
+      f = (await fact.boundingBox())!;
+    expect(a.y).toBeGreaterThanOrEqual(f.y);
+    expect(a.y + a.height).toBeLessThanOrEqual(f.y + f.height);
+    await capture(page, `assistants-${width}`, false);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .locator(".assistant-connections .staff-table-row")
+    .first()
+    .getByRole("button", { name: /^Revoke Claude for Jonathan/ })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Revoke Claude for Jonathan?" }),
+  ).toBeVisible();
+});
