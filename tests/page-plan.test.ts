@@ -188,3 +188,35 @@ it("refuses a stale send revision rather than freezing its old browser plan", as
   expect((await f.repo.get(f.draft.id))!.revision).toBe(current.revision);
   expect((await f.repo.get(f.draft.id))!.versions).toEqual([]);
 });
+
+it("retries a failed PDF layout once before saying columns couldn't be checked", async () => {
+  const f = await setup();
+  const p = (await f.repo.get(f.draft.id))!;
+  p.content = [
+    ...p.content,
+    {
+      id: crypto.randomUUID(),
+      type: "columns",
+      columns: {
+        layout: "50-50",
+        items: [
+          { id: crypto.randomUUID(), content: [] },
+          { id: crypto.randomUUID(), content: [] },
+        ],
+      },
+    } as any,
+  ];
+  let calls = 0;
+  Object.assign(f.service, {
+    printLayout: async () => {
+      calls++;
+      if (calls === 1) throw new Error("Browser closed");
+      return { overflow_columns: [] };
+    },
+  });
+  const ready = await f.service.checkReady(p);
+  expect(calls).toBe(2);
+  expect(ready.errors).not.toContain(
+    "Columns layout could not be verified. Preview the PDF and try again.",
+  );
+});

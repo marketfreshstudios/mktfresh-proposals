@@ -213,7 +213,12 @@ export class ProposalService {
         (p.pagination || p.content.some((b) => b.type === "pricing_table")))
     ) {
       try {
-        const layout = await this.printLayout?.(p);
+        // A cold PDF renderer can fail once; try again before telling the
+        // person the columns couldn't be checked (owner report, 30 Nov).
+        const layout = await this.printLayout?.(p).catch((error) => {
+          if (error instanceof ColumnsOverflowError) throw error;
+          return this.printLayout!(p);
+        });
         if (hasColumns) {
           check(layout?.overflow_columns, "Columns layout unavailable");
           for (const { excess } of layout.overflow_columns)
