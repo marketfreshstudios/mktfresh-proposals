@@ -79,7 +79,9 @@ function WorkspaceFrame({
   const label = workspaceSections.find(([key]) => key === section)?.[1];
   return (
     <div className="studio-workspace-v3">
-      <div className="workspace-auto-label">Changes save automatically</div>
+      {section !== "writing-style" && (
+        <div className="workspace-auto-label">Changes save automatically</div>
+      )}
       <nav aria-label="Workspace sections" className="workspace-section-list">
         {workspaceSections.map(([key, name]) => (
           <button
@@ -149,6 +151,8 @@ export function WorkspaceStudio({
     [uploading, setUploading] = useState(false),
     [uploadError, setUploadError] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  // Writing style saves on demand; the draft survives switching sections.
+  const [styleText, setStyleText] = useState<string>();
   const [addedColor, setAddedColor] = useState<number | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>();
   const [logoMeta, setLogoMeta] = useState<{
@@ -1368,41 +1372,12 @@ export function WorkspaceStudio({
       </>
     ),
     "writing-style": (
-      <>
-        <Field label="Writing style">
-          <textarea
-            className="writing-style-input"
-            rows={16}
-            maxLength={WRITING_STYLE_LIMIT}
-            value={
-              draft.writing_style?.trim()
-                ? draft.writing_style
-                : DEFAULT_WRITING_STYLE
-            }
-            onChange={(e) =>
-              change({
-                writing_style:
-                  e.target.value.trim() === DEFAULT_WRITING_STYLE.trim()
-                    ? ""
-                    : e.target.value,
-              })
-            }
-            onBlur={() => void flush()}
-          />
-        </Field>
-        <p className="muted">
-          {draft.writing_style?.trim()
-            ? "Your own rules."
-            : "Yeswell's starting rules. Edit them to match how you write."}
-        </p>
-        {draft.writing_style?.trim() && (
-          <div>
-            <Button onClick={() => change({ writing_style: "" }, true)}>
-              Reset to Yeswell's rules
-            </Button>
-          </div>
-        )}
-      </>
+      <WritingStyleCard
+        saved={draft.writing_style ?? ""}
+        text={styleText}
+        setText={setStyleText}
+        onSave={(value) => change({ writing_style: value }, true)}
+      />
     ),
   };
   // Use the same currency choices as the existing settings form.
@@ -1628,4 +1603,67 @@ async function readData(file: File) {
     r.onerror = () => reject(new Error("Unable to read file"));
     r.readAsDataURL(file);
   });
+}
+
+function WritingStyleCard({
+  saved,
+  text: edited,
+  setText,
+  onSave,
+}: {
+  saved: string;
+  text: string | undefined;
+  setText: (value: string) => void;
+  onSave: (value: string) => void;
+}) {
+  const text = edited ?? (saved.trim() ? saved : DEFAULT_WRITING_STYLE);
+  const normalized =
+    text.trim() === DEFAULT_WRITING_STYLE.trim() || !text.trim() ? "" : text;
+  const dirty = normalized !== (saved.trim() ? saved : "");
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  return (
+    <>
+      <Field label="Writing style">
+        <textarea
+          className="writing-style-input"
+          rows={16}
+          maxLength={WRITING_STYLE_LIMIT}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </Field>
+      <p className="muted">
+        {normalized
+          ? "Your own rules."
+          : "Yeswell's starting rules. Edit them to match how you write."}
+      </p>
+      <div className="writing-style-actions">
+        <Button
+          variant="primary"
+          className="studio-primary"
+          disabled={!dirty}
+          onClick={() => onSave(normalized)}
+        >
+          Save
+        </Button>
+        {normalized && (
+          <Button onClick={() => setText(DEFAULT_WRITING_STYLE)}>
+            Reset to default
+          </Button>
+        )}
+        <span role="status" className="muted">
+          {dirty
+            ? "Unsaved changes"
+            : status === "Saved" || !status
+              ? ""
+              : status}
+        </span>
+      </div>
+    </>
+  );
 }

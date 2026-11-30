@@ -2610,3 +2610,9 @@
 .assistant-connections .staff-table-row {
   align-items: center;
 }
+.writing-style-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
