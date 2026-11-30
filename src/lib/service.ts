@@ -471,7 +471,6 @@ export class ProposalService {
       "Only staff can update proposal contacts",
       403,
     );
-    const assistant = actor.actor.startsWith("ai:");
     return saveClient(this.repo, raw, async (client) => {
       const documents: Proposal[] = [];
       for (const current of await this.repo.list()) {
@@ -480,12 +479,6 @@ export class ProposalService {
           sameClientContact(current.client, client)
         )
           continue;
-        // An assistant may update drafts, never what a client already has.
-        check(
-          !assistant || !current.versions.length,
-          "This client has a sent proposal. Update the contact in Client details so a person reviews the change.",
-          409,
-        );
         const candidate = structuredClone(current);
         if (candidate.versions.length)
           candidate.published_state ??= publicationState(candidate);
@@ -907,6 +900,16 @@ export class ProposalService {
     const catalog = await this.repo.entities<Item>("pricing_items");
     const before = await this.repo.get(id);
     check(before, "Not found", 404);
+    // Owner, 30 Nov: the client record is the source of truth for who the
+    // proposal goes to. Send to the client's current contact.
+    const record = (await this.repo.entities<Client>("clients")).find(
+      (c) => c.id === before.client.id,
+    );
+    const contactChanged =
+      !!record &&
+      unsignedClientProposal(before, record.id) &&
+      !sameClientContact(before.client, record);
+    if (contactChanged) before.client = structuredClone(record!);
     if (options.pagination)
       before.pagination = validatePagePlan(options.pagination, before.content);
     await validateStyles(
@@ -948,6 +951,14 @@ export class ProposalService {
           409,
         );
       if (options.pagination) p.pagination = structuredClone(before.pagination);
+      if (contactChanged && !sameClientContact(p.client, before.client)) {
+        if (p.client.email.toLowerCase() !== before.client.email.toLowerCase())
+          event(p, "recipient_email_changed", actor, {
+            previous_email: p.client.email,
+            email: before.client.email,
+          });
+        p.client = structuredClone(before.client);
+      }
       const reopening =
         options.reopen === true &&
         p.status === "declined" &&

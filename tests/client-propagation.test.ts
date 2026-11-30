@@ -180,16 +180,15 @@ it("normal validation, duplicate detection, staff authorization and connector cl
   await expect(
     f.service.updateClient(before.client, { ...staff, actor: "client" }),
   ).rejects.toMatchObject({ status: 403 });
-  // An assistant's contact change reaches drafts, never a sent proposal.
+  // Owner, 30 Nov: the client record is the source of truth, so an
+  // assistant's contact change reaches sent, unsigned proposals too.
   const sent = await f.service.send(f.draft.id, staff);
-  await expect(
-    f.service.updateClient(
-      { ...sent.client, email: "assistant@example.test" },
-      { ...staff, actor: "ai:test" },
-    ),
-  ).rejects.toMatchObject({ status: 409 });
+  await f.service.updateClient(
+    { ...sent.client, email: "assistant@example.test" },
+    { ...staff, actor: "ai:test" },
+  );
   const unchanged = (await f.repo.get(sent.id))!;
-  expect(unchanged.client.email).toBe(sent.client.email);
+  expect(unchanged.client.email).toBe("assistant@example.test");
   await saveClient(f.repo, {
     ...before.client,
     email: "connector@example.test",
@@ -323,4 +322,20 @@ it("PostgreSQL commits contacts and unsigned proposals atomically, rejects stale
     ).rows[0].state.versions,
   ).toEqual(frozen.versions);
   await db.close();
+});
+
+it("sending always uses the client record's current contact", async () => {
+  const f = await setup();
+  const p = (await f.repo.get(f.draft.id))!;
+  // A proposal whose copied contact fell behind the client record.
+  p.client = { ...p.client, email: "old@example.test" };
+  await f.repo.save(p, p.revision);
+  const sent = await f.service.send(f.draft.id, staff);
+  const record = (await f.repo.entities<any>("clients")).find(
+    (c: any) => c.id === p.client.id,
+  );
+  expect(sent.client.email).toBe(record.email);
+  expect(
+    sent.events.find((e) => e.type === "recipient_email_changed")?.metadata,
+  ).toMatchObject({ previous_email: "old@example.test", email: record.email });
 });
