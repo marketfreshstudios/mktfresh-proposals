@@ -905,11 +905,13 @@ export class ProposalService {
     const record = (await this.repo.entities<Client>("clients")).find(
       (c) => c.id === before.client.id,
     );
-    const contactChanged =
-      !!record &&
+    const recordEmail =
+      record &&
       unsignedClientProposal(before, record.id) &&
-      !sameClientContact(before.client, record);
-    if (contactChanged) before.client = structuredClone(record!);
+      record.email.toLowerCase() !== before.client.email.toLowerCase()
+        ? record.email
+        : null;
+    if (recordEmail) before.client = { ...before.client, email: recordEmail };
     if (options.pagination)
       before.pagination = validatePagePlan(options.pagination, before.content);
     await validateStyles(
@@ -951,13 +953,15 @@ export class ProposalService {
           409,
         );
       if (options.pagination) p.pagination = structuredClone(before.pagination);
-      if (contactChanged && !sameClientContact(p.client, before.client)) {
-        if (p.client.email.toLowerCase() !== before.client.email.toLowerCase())
-          event(p, "recipient_email_changed", actor, {
-            previous_email: p.client.email,
-            email: before.client.email,
-          });
-        p.client = structuredClone(before.client);
+      if (
+        recordEmail &&
+        p.client.email.toLowerCase() !== recordEmail.toLowerCase()
+      ) {
+        event(p, "recipient_email_changed", actor, {
+          previous_email: p.client.email,
+          email: recordEmail,
+        });
+        p.client = { ...p.client, email: recordEmail };
       }
       const reopening =
         options.reopen === true &&
