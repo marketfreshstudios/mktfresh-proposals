@@ -98,5 +98,6 @@ export const workspaceSections = [
   ["signatory", "Signatory"],
   ["client-links", "Client links"],
   ["email-sending", "Email sending"],
+  ["writing-style", "Writing style"],
   ["pricing-references", "Pricing references"],
 ] as const;

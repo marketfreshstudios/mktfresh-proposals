@@ -216,7 +216,7 @@ export type Block = {
   role?: "client" | "company";
   path?: string;
   id?: string;
-  ai_review?: { source: string; reviewed: boolean };
+  ai_review?: { source: string; reviewed: boolean; style_flags?: string[] };
   clauses?: z.infer<typeof ContractClauseSchema>[];
   contract_edited?: boolean;
 };

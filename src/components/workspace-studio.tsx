@@ -28,6 +28,10 @@ import { TeamStudio } from "./team-studio";
 import { ReferenceDocuments } from "./reference-documents";
 import { StoredSignatureEditor } from "./company-signature";
 import { StaffSignIn, isStaffSignedOut } from "./staff-sign-in";
+import {
+  DEFAULT_WRITING_STYLE,
+  WRITING_STYLE_LIMIT,
+} from "../lib/writing-style";
 type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<void>;
 function workspaceInitialSection(initial: string) {
   const hash = typeof window === "undefined" ? "" : location.hash.slice(1);
@@ -55,6 +59,8 @@ const sectionDescriptions: Record<string, string> = {
     "Configure the existing verified domain and automatic reminders.",
   "pricing-references":
     "Internal documents staff and assistants can read while writing a quote. They never set prices.",
+  "writing-style":
+    "How Claude and ChatGPT write for this workspace. They read it before writing proposals, templates and saved blocks.",
 };
 
 function WorkspaceFrame({
@@ -1359,6 +1365,45 @@ export function WorkspaceStudio({
     "pricing-references": (
       <>
         <ReferenceDocuments documents={data.documents} run={run} />
+      </>
+    ),
+    "writing-style": (
+      <>
+        <Field label="Writing style">
+          <textarea
+            className="writing-style-input"
+            rows={16}
+            maxLength={WRITING_STYLE_LIMIT}
+            value={
+              draft.writing_style?.trim()
+                ? draft.writing_style
+                : DEFAULT_WRITING_STYLE
+            }
+            onChange={(e) =>
+              change({
+                writing_style:
+                  e.target.value.trim() === DEFAULT_WRITING_STYLE.trim()
+                    ? ""
+                    : e.target.value,
+              })
+            }
+            onBlur={() => void flush()}
+          />
+        </Field>
+        <p className="muted">
+          {draft.writing_style?.trim()
+            ? "Your own rules."
+            : "Yeswell's starting rules. Edit them to match how you write."}{" "}
+          Text an assistant writes that uses phrases like "seamless" or a long
+          dash is flagged in the editor for review.
+        </p>
+        {draft.writing_style?.trim() && (
+          <div>
+            <Button onClick={() => change({ writing_style: "" }, true)}>
+              Reset to Yeswell's rules
+            </Button>
+          </div>
+        )}
       </>
     ),
   };

@@ -979,6 +979,7 @@ test("all existing Workspace sections and settings stay reachable after the rest
       /Stop after reminders/,
     ],
     "pricing-references": [/Reference name/, /Source/],
+    "writing-style": [/Writing style/],
   };
   for (const [key, label] of workspaceSections) {
     await nav.getByRole("button", { name: label, exact: true }).click();
@@ -1220,3 +1221,27 @@ for (const width of [1440, 768, 375]) {
     }
   });
 }
+
+test("Workspace › Writing style starts from Yeswell's rules and saves edits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const f = await fixture(page);
+  await page.goto("/studio/workspace?view=writing-style");
+  const style = page.getByRole("textbox", {
+    name: "Writing style",
+    exact: true,
+  });
+  await expect(style).toHaveValue(/^Write like a person at this business/);
+  await expect(page.getByText("Yeswell's starting rules.")).toBeVisible();
+  await capture(page, "workspace-writing-style-1440", false);
+  await style.fill("Short sentences. No exclamation marks.");
+  await expect
+    .poll(() => f.settings.writing_style)
+    .toBe("Short sentences. No exclamation marks.");
+  await page
+    .getByRole("button", { name: "Reset to Yeswell's rules", exact: true })
+    .click();
+  await expect.poll(() => f.settings.writing_style).toBe("");
+  await expect(style).toHaveValue(/^Write like a person at this business/);
+});

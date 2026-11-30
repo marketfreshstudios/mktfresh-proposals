@@ -7,11 +7,13 @@ import {
 } from "./columns";
 import { validateInlineSizes } from "./inline-font-size";
 import { check, type Block, type Proposal } from "./model";
+import { flagAssistantStyle } from "./writing-style";
 export function reviewBlocks(content: Block[], ai: boolean) {
   validateInlineSizes(content);
   const seen = new Set<string>();
   let total = 0;
-  return normalize(content);
+  const out = normalize(content);
+  return ai ? flagAssistantStyle(out) : out;
   function normalize(blocks: Block[]): Block[] {
     return blocks.map((b, index) => {
       check(

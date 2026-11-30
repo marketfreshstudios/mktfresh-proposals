@@ -604,7 +604,10 @@ export function BlockFrame({
   plainText = false,
   appearance,
   selectionBar,
+  styleFlags,
 }: {
+  /** Phrases the workspace writing style avoids, in assistant text not yet reviewed. */
+  styleFlags?: string[];
   plainText?: boolean;
   appearance?: BlockStyleControlProps;
   selectionBar?: (frame: React.RefObject<HTMLDivElement | null>) => ReactNode;
@@ -807,6 +810,14 @@ export function BlockFrame({
           data-block-box={boxStyle ? true : undefined}
         >
           {children}
+          {!!styleFlags?.length && (
+            <p className="block-style-flags" data-editor-chrome>
+              Sounds like AI:{" "}
+              {styleFlags
+                .map((f) => (f === "—" ? "long dash (—)" : `“${f}”`))
+                .join(", ")}
+            </p>
+          )}
         </div>
         {!layout.locked &&
           (selection.ids.length > 1 || selection.selectMode) &&

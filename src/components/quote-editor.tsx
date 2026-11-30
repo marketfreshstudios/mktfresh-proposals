@@ -1973,6 +1973,11 @@ function QuoteEditorContent({
           }
           className={`draft-block ${b.type === "page_break" ? "sheet-break-marker" : ""}`}
           ai={!!b.ai_review && !b.ai_review.reviewed}
+          styleFlags={
+            b.ai_review && !b.ai_review.reviewed
+              ? b.ai_review.style_flags
+              : undefined
+          }
           reviewPending={sections.find((s) => s.indices.includes(n))?.pending}
           reviewed={
             !!sections.find(
