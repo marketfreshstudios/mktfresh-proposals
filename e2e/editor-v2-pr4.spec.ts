@@ -344,7 +344,9 @@ test("sent editor publishes on its existing link, keeps invalid work off the cli
     }),
   ).toBeVisible();
   await expect(
-    page.locator(".editor-edit-bar,.editor-gutter,.editor-ai-check"),
+    page.locator(
+      ".editor-edit-bar,.editor-gutter,.editor-ai-check,.editor-ai-approve",
+    ),
   ).toHaveCount(0);
   await expect(
     page.locator(".editor-paper [contenteditable=true]"),

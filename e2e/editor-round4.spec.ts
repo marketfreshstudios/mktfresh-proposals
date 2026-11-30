@@ -548,10 +548,7 @@ test("review-only changes retain page geometry and page decorations never enter 
     );
   const before = await boxes();
   await frame
-    .getByRole("button", {
-      name: /^(Mark reviewed|Mark this AI-written block reviewed)$/,
-      exact: true,
-    })
+    .getByRole("checkbox", { name: "Approve AI text", exact: true })
     .click();
   await expect.poll(() => f.active().content[1].ai_review?.reviewed).toBe(true);
   expect(await boxes()).toEqual(before);

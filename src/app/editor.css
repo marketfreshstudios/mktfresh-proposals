@@ -10229,3 +10229,67 @@ dialog.foundation-sheet.block-style-sheet {
   color: var(--warning);
   font: 500 12px/1.35 var(--font-ui);
 }
+
+/* Approve AI text: always visible in the page margin beside an AI-written
+   block (owner, 30 Nov). It fades out once approved. */
+.editor-ai-approve.editor-ai-approve {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 2px;
+  z-index: 16;
+  width: calc(var(--page-margin-right, 72px) - 16px);
+  min-width: 48px;
+  margin: 0;
+  display: flex;
+  /* Overrides the shared full-row checkbox label (review-polish.css). */
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  text-align: center;
+  font: 600 11px/13px var(--font-ui);
+  color: var(--editor-ai-check, #6b4fbb);
+  cursor: pointer;
+  user-select: none;
+}
+.editor-ai-approve.editor-ai-approve > input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--editor-ai-check, #6b4fbb) !important;
+  cursor: pointer;
+}
+.editor-ai-approve:has(input:disabled) {
+  cursor: default;
+}
+.editor-ai-approve[data-state="approved"] {
+  animation: editor-ai-approved 1.6s ease forwards;
+  pointer-events: none;
+}
+@keyframes editor-ai-approved {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-ai-approve[data-state="approved"] {
+    animation-duration: 0.01s;
+  }
+}
+/* Inside a column the page margin is not next to the block: sit at its top right. */
+.editor-column .editor-ai-approve.editor-ai-approve {
+  left: auto;
+  right: 0;
+  top: -22px;
+  width: auto;
+  flex-direction: row !important;
+  align-items: center !important;
+}
+.quote-workspace[data-stale="true"] .editor-ai-approve,
+.block-frame:has([data-image-selected="true"]) > .editor-ai-approve {
+  visibility: hidden;
+  pointer-events: none;
+}

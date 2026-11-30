@@ -63,6 +63,9 @@ export function GutterInsert({
     </div>
   );
 }
+/** Desktop: an always-visible "Approve AI text" checkbox in the page margin
+ * beside each AI-written block. It fades out once approved. Phone: a round
+ * check on the selected block's corner. */
 export function AiReviewCheck({
   busy,
   pending,
@@ -79,28 +82,72 @@ export function AiReviewCheck({
   layout?: "side" | "corner";
 }) {
   const [toast, setToast] = useState(false),
-    [requested, setRequested] = useState(false);
+    [requested, setRequested] = useState(false),
+    [fading, setFading] = useState(false);
   useEffect(() => {
     if (requested && !pending) {
       setRequested(false);
       setToast(true);
+      if (layout === "side") setFading(true);
     }
-  }, [requested, pending]);
+  }, [requested, pending, layout]);
+  useEffect(() => {
+    if (!busy && requested && pending) setRequested(false);
+  }, [busy, requested, pending]);
   useEffect(() => {
     if (toast) {
       const timer = setTimeout(() => setToast(false), 5000);
       return () => clearTimeout(timer);
     }
   }, [toast]);
+  useEffect(() => {
+    if (!fading) return;
+    const timer = setTimeout(() => setFading(false), 1600);
+    return () => clearTimeout(timer);
+  }, [fading]);
+  const side = layout === "side";
   return (
     <>
-      {pending && selected && (
+      {side && (pending || fading) && (
+        <label
+          data-editor-chrome
+          className="editor-ai-approve"
+          data-state={pending ? "pending" : "approved"}
+          onMouseDown={(e) => e.preventDefault()}
+          // Approving is not editing: keep the block unselected.
+          onClick={(e) => e.stopPropagation()}
+          onFocus={(e) => e.stopPropagation()}
+        >
+          <input
+            type="checkbox"
+            aria-label="Approve AI text"
+            checked={!pending || requested}
+            disabled={busy || !pending}
+            aria-busy={(busy && requested) || undefined}
+            onChange={() => {
+              if (!pending) return;
+              setRequested(true);
+              onReviewed();
+            }}
+          />
+          {pending ? (
+            <span>
+              Approve
+              <br />
+              AI text
+            </span>
+          ) : (
+            <span>Approved</span>
+          )}
+        </label>
+      )}
+      {!side && pending && selected && (
         <button
           type="button"
           data-editor-chrome
           className={`editor-ai-check rich-toolbar editor-ai-${layout}`}
-          title="Mark reviewed"
-          aria-label="Mark this AI-written block reviewed"
+          title="Approve AI text"
+          aria-label="Approve this AI-written block"
           disabled={busy}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -116,7 +163,7 @@ export function AiReviewCheck({
           className="editor-review-toast"
           onDismiss={() => setToast(false)}
         >
-          Marked reviewed
+          AI text approved
           {onUndo && (
             <>
               {" "}

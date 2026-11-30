@@ -595,6 +595,7 @@ export function BlockFrame({
   onReviewed,
   reviewed = false,
   reviewPending = false,
+  reviewAnchor = true,
   onUndo,
   insert,
   onInsertField,
@@ -620,6 +621,8 @@ export function BlockFrame({
   onReviewed?: () => void;
   reviewed?: boolean;
   reviewPending?: boolean;
+  /** The block that carries its section's Approve AI text check. */
+  reviewAnchor?: boolean;
   onUndo?: () => void;
   insert?: (edge: "above" | "below", anchor: HTMLElement) => void;
   onInsertField?: (path: string) => void;
@@ -900,7 +903,7 @@ export function BlockFrame({
         {layout.desktop && !layout.locked && onReviewed && (
           <AiReviewCheck
             layout={layout.phone ? "corner" : "side"}
-            pending={ai}
+            pending={ai && reviewAnchor}
             selected={selection.selected === id}
             busy={reviewBusy}
             onReviewed={onReviewed}

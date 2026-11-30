@@ -120,9 +120,10 @@ test("Ink and clay quote summary preserves the quote, toggles, keyboard focus, r
   expect(marker.width).toBe("3px");
   expect(marker.token).toBe("#b4532a");
   expect(marker.color).toBe("rgb(180, 83, 42)");
-  await expect(
-    ai.getByRole("button", { name: "Mark this AI-written block reviewed" }),
-  ).toHaveCSS("color", marker.color);
+  await expect(ai.locator(".editor-ai-approve")).toHaveCSS(
+    "color",
+    marker.color,
+  );
   // Owner 10 Nov: the header Review & send is the screen's one clay action.
   await expect(page.locator(".quote-workspace .action:visible")).toHaveCount(1);
   await expect(page.locator(".quote-workspace .action:visible")).toHaveClass(
