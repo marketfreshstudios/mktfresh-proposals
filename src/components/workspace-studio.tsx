@@ -1393,9 +1393,7 @@ export function WorkspaceStudio({
         <p className="muted">
           {draft.writing_style?.trim()
             ? "Your own rules."
-            : "Yeswell's starting rules. Edit them to match how you write."}{" "}
-          Text an assistant writes that uses phrases like "seamless" or a long
-          dash is flagged in the editor for review.
+            : "Yeswell's starting rules. Edit them to match how you write."}
         </p>
         {draft.writing_style?.trim() && (
           <div>
