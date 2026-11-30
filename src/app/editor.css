@@ -2306,6 +2306,30 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
+/* Someone else holds the editing lock: a clear yellow warning. */
+.editor-notice-lock {
+  background: #fcd462;
+  color: #3d2800;
+  border-bottom: 1px solid #e0a800;
+}
+.editor-notice-lock .editor-button {
+  background: #fffaf0;
+  border-color: #c99700;
+  color: #3d2800;
+}
+[data-theme="dark"] .editor-notice-lock .editor-button {
+  background: transparent;
+  border-color: #b38a1f;
+  color: #ffe7a3;
+}
+[data-theme="dark"] .editor-notice-lock {
+  background: #5c4300;
+  color: #ffe7a3;
+  border-bottom-color: #8a6500;
+}
+.editor-notice-lock > span {
+  white-space: normal;
+}
 .editor-notice-recovered {
   background: var(--warning-soft);
   color: var(--warning);

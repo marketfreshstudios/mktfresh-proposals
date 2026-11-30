@@ -71,6 +71,11 @@ import {
 } from "./editor/tools-panel";
 import { SectionsPanel } from "./editor/sections-panel";
 import { ReadOnlyRegion } from "./editor/read-only-region";
+import {
+  EditorLockNotice,
+  editorSessionFor,
+  useEditorLock,
+} from "./editor/editor-lock";
 import { EditorNotice } from "./editor/editor-notice";
 import { EditorButton } from "./editor/editor-button";
 import { PlainClauseText } from "./editor/plain-clause-text";
@@ -281,7 +286,8 @@ function QuoteEditorContent({
     [dirty, setDirty, dirtyRef] = useCurrentState(false),
     [saving, setSaving] = useState(false),
     [error, setError, errorRef] = useCurrentState(""),
-    [stale, setStale, staleRef] = useCurrentState(false),
+    [conflict, setStale, conflictRef] = useCurrentState(false),
+    [conflictBy, setConflictBy] = useState<string | null>(null),
     [tab, setTab] = useState(
       initialTab === "Review & send" ? "Send" : initialTab,
     ),
@@ -315,6 +321,39 @@ function QuoteEditorContent({
     } | null>(null);
   const bandEditing = useBandEditing();
   const locked = !!p.signers.length || p.versions.some((v) => v.frozen);
+  // One id per open editor tab, so the record Timeline shows one entry per
+  // editing session and the editing lock knows which tab holds it.
+  const editorSession = useRef("");
+  if (!editorSession.current)
+    editorSession.current = editorSessionFor("proposal", initial.id);
+  const editLock = useEditorLock("proposal", initial.id, {
+    enabled: !locked,
+    session: editorSession.current,
+    onResponse: (response) => {
+      const by = response.changed_by;
+      if (
+        response.revision !== undefined &&
+        response.revision > revision.current &&
+        by &&
+        by.session !== editorSession.current &&
+        !saveFlight.current &&
+        !conflictRef.current
+      ) {
+        setConflictBy(by.ai && by.name ? by.name : null);
+        setStale(true);
+      }
+    },
+  });
+  // Someone else holds the lock: the editor is view only, like a conflict.
+  const held = editLock.blocked;
+  const heldRef = useRef(held);
+  heldRef.current = held;
+  const stale = conflict || held;
+  const staleRef = {
+    get current() {
+      return conflictRef.current || heldRef.current;
+    },
+  };
   const bands = locked
     ? p.versions.at(-1)?.header_footer
     : (p.header_footer ?? defaultHeaderFooter());
@@ -633,13 +672,6 @@ function QuoteEditorContent({
     reviewFlight = useRef<Promise<boolean> | null>(null),
     sendFlight = useRef<Promise<boolean> | null>(null);
   const allowLeave = useRef(false);
-  // One id per open editor, so the record Timeline shows one entry per
-  // editing session instead of one per autosave.
-  const editorSession = useRef(
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
-  );
   const generation = useRef(0),
     revision = useRef(initial.revision),
     latest = useRef(p);
@@ -712,6 +744,7 @@ function QuoteEditorContent({
       setConfirmed(false);
       setDirty(false);
       setStale(false);
+      setConflictBy(null);
       setError("");
       requestAnimationFrame(() =>
         paper.current?.dispatchEvent(new Event("pagination-layout-change")),
@@ -781,6 +814,13 @@ function QuoteEditorContent({
         return true;
       } catch (e) {
         const edits = keepLocalEdits();
+        if (e instanceof ApiError && e.status === 423) {
+          // Someone took over editing. Their copy wins; ours is a suggestion.
+          dropPagePlan();
+          setRecovery(edits);
+          editLock.lost();
+          return false;
+        }
         if (e instanceof ApiError && e.status === 409) {
           setStale(true);
           dropPagePlan();
@@ -1130,14 +1170,16 @@ function QuoteEditorContent({
   ) : null;
   const sendBlockedReason = offline
     ? "Reconnect to send"
-    : stale
-      ? "Reload to review the latest changes."
-      : (ready.errors[0] ??
-        (delivery === "email"
-          ? emailError ||
-            emailValidation ||
-            (!emailLoaded ? "Loading email template…" : "")
-          : ""));
+    : held
+      ? "Take over editing to send"
+      : stale
+        ? "Reload to review the latest changes."
+        : (ready.errors[0] ??
+          (delivery === "email"
+            ? emailError ||
+              emailValidation ||
+              (!emailLoaded ? "Loading email template…" : "")
+            : ""));
   const sendReason =
     sendBlockedReason ||
     (protectedLink && !p.password_hash && password.length < 8
@@ -1782,11 +1824,13 @@ function QuoteEditorContent({
                 disabledReason={
                   locked
                     ? "Signed proposals are read-only"
-                    : stale
-                      ? "Reload the proposal before saving styles"
-                      : offline
-                        ? "Go online to save styles"
-                        : undefined
+                    : held
+                      ? "Take over editing to save styles"
+                      : stale
+                        ? "Reload the proposal before saving styles"
+                        : offline
+                          ? "Go online to save styles"
+                          : undefined
                 }
                 prepare={save}
                 onConflict={async () => {
@@ -2919,6 +2963,7 @@ function QuoteEditorContent({
           } else openTools("Send");
         }}
         stale={stale}
+        viewOnly={held}
         recovered={!!recovery}
         aiPending={reviewCount}
         hadAi={p.content.some((b) => b.ai_review)}
@@ -2949,7 +2994,7 @@ function QuoteEditorContent({
         error={error}
         offline={offline}
         lastSaved={lastSaved}
-        retry={() => void (stale ? reloadConflict() : save())}
+        retry={() => void (conflict ? reloadConflict() : save())}
       />
       {panels.phone && offline && (
         <Banner tone="warning" title="You’re offline. Sending is paused.">
@@ -2969,10 +3014,19 @@ function QuoteEditorContent({
           Unpublished changes were not part of the signed version
         </p>
       )}
-      {stale && (
+      {!locked && <EditorLockNotice kind="proposal" lock={editLock} />}
+      {conflict && (
         <EditorNotice kind="stale">
-          <span title="This proposal changed in another tab or by another person.">
-            This proposal changed in another tab or by another person.
+          <span
+            title={
+              conflictBy
+                ? `${conflictBy} updated this draft. Reload to see it.`
+                : "This proposal changed in another tab or by another person."
+            }
+          >
+            {conflictBy
+              ? `${conflictBy} updated this draft. Reload to see it.`
+              : "This proposal changed in another tab or by another person."}
           </span>
           <EditorButton variant="primary" onClick={() => void reloadConflict()}>
             Reload
@@ -3010,9 +3064,9 @@ function QuoteEditorContent({
             disabled={locked}
             onClick={async () => {
               const edits = editable(
-                staleRef.current ? latest.current : (recovery as Proposal),
+                conflictRef.current ? latest.current : (recovery as Proposal),
               );
-              if (staleRef.current && !(await reloadConflict())) return;
+              if (conflictRef.current && !(await reloadConflict())) return;
               dropPagePlan();
               change(edits);
               setRecovery(null);
@@ -3022,7 +3076,7 @@ function QuoteEditorContent({
           </EditorButton>
           <EditorButton
             onClick={async () => {
-              if (staleRef.current && !(await reloadConflict())) return;
+              if (conflictRef.current && !(await reloadConflict())) return;
               localStorage.removeItem(cacheKey);
               setRecovery(null);
             }}

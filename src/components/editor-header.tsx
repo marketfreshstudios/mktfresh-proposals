@@ -62,6 +62,7 @@ export function EditorHeader({
   locked = false,
   published = "draft",
   stale = false,
+  viewOnly = false,
   recovered = false,
   aiPending = 0,
   hadAi = false,
@@ -115,6 +116,8 @@ export function EditorHeader({
   locked?: boolean;
   published?: "draft" | "live";
   stale?: boolean;
+  /** Someone else holds the editing lock. */
+  viewOnly?: boolean;
   recovered?: boolean;
   aiPending?: number;
   hadAi?: boolean;
@@ -179,17 +182,19 @@ export function EditorHeader({
     event.preventDefault();
     void goBack();
   };
-  const label = offline
-    ? "Offline — changes kept on this device"
-    : pending
-      ? "Saving…"
-      : error
-        ? isStaffSignedOut(error)
-          ? "Signed out — Sign in"
-          : "Couldn't save — Retry"
-        : dirty
-          ? (dirtyLabel ?? "Unsaved changes")
-          : (savedLabel ?? "All changes saved");
+  const label = viewOnly
+    ? "View only"
+    : offline
+      ? "Offline — changes kept on this device"
+      : pending
+        ? "Saving…"
+        : error
+          ? isStaffSignedOut(error)
+            ? "Signed out — Sign in"
+            : "Couldn't save — Retry"
+          : dirty
+            ? (dirtyLabel ?? "Unsaved changes")
+            : (savedLabel ?? "All changes saved");
   const icon = offline
     ? "declined"
     : error
@@ -211,21 +216,23 @@ export function EditorHeader({
         status={
           locked
             ? "Signed | locked"
-            : stale
-              ? "Edited elsewhere | Reload"
-              : offline
-                ? "Offline | saved on this device"
-                : pending
-                  ? "Saving…"
-                  : error
-                    ? isStaffSignedOut(error)
-                      ? "Signed out | Sign in"
-                      : "Couldn't save | Retry"
-                    : dirty
-                      ? "Unsaved changes"
-                      : notLiveReason
-                        ? `Not live | ${notLiveReason}`
-                        : `${liveLabel ?? "Draft"} | Saved`
+            : viewOnly
+              ? "View only"
+              : stale
+                ? "Edited elsewhere | Reload"
+                : offline
+                  ? "Offline | saved on this device"
+                  : pending
+                    ? "Saving…"
+                    : error
+                      ? isStaffSignedOut(error)
+                        ? "Signed out | Sign in"
+                        : "Couldn't save | Retry"
+                      : dirty
+                        ? "Unsaved changes"
+                        : notLiveReason
+                          ? `Not live | ${notLiveReason}`
+                          : `${liveLabel ?? "Draft"} | Saved`
         }
         locked={locked || stale}
         aiPending={aiPending}
@@ -261,42 +268,46 @@ export function EditorHeader({
                 : "saved";
     const text = locked
       ? "Signed | locked"
-      : stale
-        ? "Edited elsewhere | Reload"
-        : offline
-          ? "Offline | saved on this device"
-          : pending
-            ? "Saving…"
-            : error
-              ? isStaffSignedOut(error)
-                ? "Signed out | Sign in"
-                : "Couldn't save | Retry"
-              : recovered
-                ? "Unsaved changes recovered"
-                : dirty
-                  ? "Unsaved changes"
-                  : notLiveReason
-                    ? `Not live | ${notLiveReason}`
-                    : `${liveLabel ?? (published === "live" ? "Sent | Not viewed" : "Draft")} | Saved`;
+      : viewOnly
+        ? "View only"
+        : stale
+          ? "Edited elsewhere | Reload"
+          : offline
+            ? "Offline | saved on this device"
+            : pending
+              ? "Saving…"
+              : error
+                ? isStaffSignedOut(error)
+                  ? "Signed out | Sign in"
+                  : "Couldn't save | Retry"
+                : recovered
+                  ? "Unsaved changes recovered"
+                  : dirty
+                    ? "Unsaved changes"
+                    : notLiveReason
+                      ? `Not live | ${notLiveReason}`
+                      : `${liveLabel ?? (published === "live" ? "Sent | Not viewed" : "Draft")} | Saved`;
     const shortText = locked
       ? "Locked"
-      : stale
-        ? "Reload"
-        : offline
-          ? "Offline"
-          : pending
-            ? "Saving…"
-            : error
-              ? isStaffSignedOut(error)
-                ? "Sign in"
-                : "Retry"
-              : recovered
-                ? "Recovered"
-                : dirty
-                  ? "Unsaved"
-                  : notLiveReason
-                    ? "Not live"
-                    : "Saved";
+      : viewOnly
+        ? "View only"
+        : stale
+          ? "Reload"
+          : offline
+            ? "Offline"
+            : pending
+              ? "Saving…"
+              : error
+                ? isStaffSignedOut(error)
+                  ? "Sign in"
+                  : "Retry"
+                : recovered
+                  ? "Recovered"
+                  : dirty
+                    ? "Unsaved"
+                    : notLiveReason
+                      ? "Not live"
+                      : "Saved";
     return (
       <header
         className={`editor-document-header editor-v2-header button-on-ink ${className}`}
@@ -334,7 +345,7 @@ export function EditorHeader({
           role="status"
         >
           <span className="editor-status-dot" aria-hidden="true" />
-          {stale || (error && !offline && !pending) ? (
+          {(stale && !viewOnly) || (error && !offline && !pending) ? (
             <button type="button" onClick={retryAction} aria-label={text}>
               {tablet ? shortText : text}
             </button>

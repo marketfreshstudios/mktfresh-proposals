@@ -71,7 +71,13 @@ import {
   savedBlockViews,
   validateSavedBlock,
 } from "./saved-blocks";
-import type { SavedBlock } from "./model";
+import type { Proposal, SavedBlock } from "./model";
+import {
+  EDITOR_DOC_KINDS,
+  lockLive,
+  lockView,
+  type EditorDocKind,
+} from "./editor-lock";
 import { ReassignmentService } from "./reassignment";
 import { TeamWorkConflict } from "./team";
 import { teamService } from "./team-runtime";
@@ -349,6 +355,19 @@ export async function handle(
         )
       : await handleRoute(req, path, afterResponse);
   return withStaffCookies(req, result);
+}
+/** An editor that lost its lock to a take over can no longer save. Saves
+ * without a session (the AI connector, older tabs) are not blocked. */
+async function assertEditorLock(
+  repo: { editorLock: Repository["editorLock"] },
+  kind: EditorDocKind,
+  id: string,
+  session: unknown,
+) {
+  if (typeof session !== "string" || !session) return;
+  const lock = await repo.editorLock(kind, id);
+  if (lockLive(lock, Date.now()) && lock!.session !== session)
+    throw new AppError(423, `${lock!.user_name} took over editing`);
 }
 async function handleRoute(
   req: Request,
@@ -1869,6 +1888,74 @@ async function handleRoute(
         });
       }
     }
+    if (path[0] === "editor-lock" && path.length >= 3) {
+      const kind = z.enum(EDITOR_DOC_KINDS).parse(path[1]);
+      const id = z.string().min(1).max(100).parse(path[2]);
+      const session = z.string().regex(/^[A-Za-z0-9-]{8,64}$/);
+      let proposal: Proposal | null = null;
+      if (kind === "proposal") {
+        proposal = (await rt.repo.get(id)) ?? null;
+        check(proposal, "Not found", 404);
+      } else {
+        const found = (
+          await rt.repo.entities<{ id: string }>(
+            kind === "template" ? "templates" : "content_library",
+          )
+        ).some((v) => v.id === id);
+        check(found, "Not found", 404);
+      }
+      if (method !== "GET")
+        check(sameOrigin(req), "Same-origin request required", 403);
+      if (path[3] === "release" && method === "POST") {
+        const input = z.object({ session }).parse(await body(req));
+        await rt.repo.releaseEditorLock(kind, id, input.session);
+        return json({ released: true });
+      }
+      if (path.length === 3 && (method === "GET" || method === "POST")) {
+        const input =
+          method === "GET"
+            ? {
+                session: session.parse(
+                  new URL(req.url).searchParams.get("session"),
+                ),
+                force: false,
+              }
+            : z
+                .object({ session, force: z.boolean().default(false) })
+                .parse(await body(req));
+        const lock =
+          method === "GET"
+            ? await rt.repo.editorLock(kind, id)
+            : await rt.repo.claimEditorLock({
+                kind,
+                doc_id: id,
+                session: input.session,
+                user_id: user.actor,
+                user_name: user.staff_name || user.staff_email || "A teammate",
+                force: input.force,
+              });
+        const last = proposal?.events.at(-1);
+        return json({
+          ...lockView(lock, input.session, user.actor, Date.now()),
+          ...(proposal
+            ? {
+                revision: proposal.revision,
+                changed_by: last
+                  ? {
+                      name: last.actor.startsWith("ai:")
+                        ? last.actor.slice(3)
+                        : (last.staff_name ?? null),
+                      ai: last.actor.startsWith("ai:"),
+                      session:
+                        (last.metadata?.editor_session as string | undefined) ??
+                        null,
+                    }
+                  : null,
+              }
+            : {}),
+        });
+      }
+    }
     if (path[0] === "assistants") {
       const oauth = oauthServer();
       if (method === "GET")
@@ -2473,6 +2560,12 @@ async function handleRoute(
             z.string()
               .regex(/^[a-f0-9]{64}$/)
               .parse(expected);
+          await assertEditorLock(
+            rt.repo,
+            table === "templates" ? "template" : "saved_block",
+            entity.id,
+            raw.editor_session,
+          );
           const saved = await writeStudioEntity(
             rt.repo,
             table,
@@ -2830,6 +2923,7 @@ async function handleRoute(
               .optional(),
           })
           .parse(await body(req));
+        await assertEditorLock(rt.repo, "proposal", id, input.editor_session);
         return json(
           await rt.service.edit(
             id,

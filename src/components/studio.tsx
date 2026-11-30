@@ -80,6 +80,8 @@ import { contentSections } from "../lib/ai-review";
 import { EditorHeader, PanelChevron } from "./editor-header";
 import { EditorButton } from "./editor/editor-button";
 import { EditorNotice } from "./editor/editor-notice";
+import { ReadOnlyRegion } from "./editor/read-only-region";
+import { EditorLockNotice, useEditorLock } from "./editor/editor-lock";
 import { TemplateHistoryControls } from "./editor/template-history-controls";
 import { printView } from "../lib/print-view";
 import { PageBreakController } from "./page-break-action";
@@ -152,6 +154,7 @@ import {
   Empty,
   Icon,
   Disclosure,
+  ApiError,
 } from "./ui";
 import { Sheet, Skeleton } from "./foundation";
 import { Reorder, Sortable } from "./quote-editor";
@@ -1135,6 +1138,15 @@ function TemplatesStudioContent({
   };
   const resourceRef = useRef(resource());
   resourceRef.current = resource();
+  const lockKind = mode === "templates" ? "template" : "saved_block";
+  const editLock = useEditorLock(
+    lockKind,
+    (mode === "templates" ? draft?.id : saved?.id) ?? null,
+    { enabled: !readOnly },
+  );
+  const held = editLock.blocked;
+  const heldRef = useRef(held);
+  heldRef.current = held;
   const currentResource = resourceRef.current,
     templateDirty =
       !!currentResource.value &&
@@ -1200,6 +1212,7 @@ function TemplatesStudioContent({
   }, [mode]);
   function saveTemplate(): Promise<boolean> {
     if (templateFlight.current) return templateFlight.current;
+    if (heldRef.current) return Promise.resolve(false);
     const draftScope = mode === "blocks" && updateDraftsRef.current;
     const approvedDraftIds = usage.drafts.map((p) => p.id);
     let forceScope = draftScope;
@@ -1221,6 +1234,9 @@ function TemplatesStudioContent({
           const result = await post(captured.path, {
             ...captured.value,
             expected_revision: studioRevisions.current.get(captured.key),
+            ...(editLock.sessionRef.current
+              ? { editor_session: editLock.sessionRef.current }
+              : {}),
             id: captured.value.id ?? crypto.randomUUID(),
             ...(captured.path === "/api/content_library"
               ? {
@@ -1293,6 +1309,11 @@ function TemplatesStudioContent({
         }
         return true;
       } catch (e) {
+        if (e instanceof ApiError && e.status === 423) {
+          // Someone took over editing; their copy wins.
+          editLock.lost();
+          return false;
+        }
         setTemplateError(e instanceof Error ? e.message : "Unable to save");
         return false;
       } finally {
@@ -1322,6 +1343,7 @@ function TemplatesStudioContent({
       templateRecovery ||
       templateError ||
       templateOffline ||
+      held ||
       !draft?.name.trim()
     )
       return;
@@ -2037,6 +2059,7 @@ function TemplatesStudioContent({
             ) : null
           }
           save={saveTemplate}
+          viewOnly={held}
           dirty={templateDirty}
           saving={templateBusy}
           error={templateError}
@@ -2105,7 +2128,7 @@ function TemplatesStudioContent({
               <Button
                 className="studio-desktop-action"
                 onClick={() => void deleteSaved()}
-                disabled={readOnly}
+                disabled={readOnly || held}
               >
                 Delete
               </Button>
@@ -2120,6 +2143,7 @@ function TemplatesStudioContent({
                 variant="primary"
                 className="studio-primary"
                 busy={templateBusy}
+                disabled={held}
                 onClick={() => void saveTemplate()}
               >
                 Save changes
@@ -2129,6 +2153,7 @@ function TemplatesStudioContent({
         </EditorHeader>
         {starterActions.dialogs}
         {connectorRestore.feedback}
+        <EditorLockNotice kind={lockKind} lock={editLock} />
         {templateRecovery && (
           <EditorNotice kind="recovered">
             <span title={templateRecovery.name}>
@@ -2190,135 +2215,73 @@ function TemplatesStudioContent({
                 client's details.
               </p>
             )}
-            <div className="template-page-viewport">
-              <div
-                style={{
-                  width: undefined,
-                  height: undefined,
-                  marginInline: "auto",
-                }}
-              >
-                <Reorder
-                  ids={content.map((_, n) => String(n))}
-                  documentDrop={
-                    mode === "templates"
-                      ? {
-                          paper: templatePaper,
-                          content,
-                          onMoveAt: moveAt,
-                        }
-                      : undefined
-                  }
-                  onMove={(from, to) =>
-                    move((blocks) =>
-                      moveDocumentBlock(
-                        blocks,
-                        content[Number(from)].id!,
-                        content[Number(to)].id!,
-                      ),
-                    )
-                  }
+            <ReadOnlyRegion locked={held}>
+              <div className="template-page-viewport">
+                <div
+                  style={{
+                    width: undefined,
+                    height: undefined,
+                    marginInline: "auto",
+                  }}
                 >
-                  <div
-                    ref={templatePaper}
-                    data-sheet-view={mode === "templates" ? "true" : undefined}
-                    data-editor-density={
-                      templateStyles.layout?.density ?? "comfortable"
-                    }
-                    className={`studio-blocks proposal-typography document-reading ${mode === "templates" ? "template-paged-paper" : ""}`}
-                    style={
+                  <Reorder
+                    ids={content.map((_, n) => String(n))}
+                    documentDrop={
                       mode === "templates"
-                        ? ({
-                            position: "relative",
-                            "--editor-ui-scale": 1,
-                            transform: undefined,
-                            transformOrigin: "top left",
-                            minHeight: undefined,
-                            padding: `${templateMetrics.margins.top * 96}px ${templateMetrics.margins.right * 96}px ${templateMetrics.margins.bottom * 96}px ${templateMetrics.margins.left * 96}px`,
-                          } as CSSProperties)
+                        ? {
+                            paper: templatePaper,
+                            content,
+                            onMoveAt: moveAt,
+                          }
                         : undefined
                     }
+                    onMove={(from, to) =>
+                      move((blocks) =>
+                        moveDocumentBlock(
+                          blocks,
+                          content[Number(from)].id!,
+                          content[Number(to)].id!,
+                        ),
+                      )
+                    }
                   >
-                    {mode === "templates" && (
-                      <PagedPaper
-                        allowOverrides={false}
-                        enabled={!phoneSection}
-                        paper={templatePaper}
-                        styles={templateStyles}
-                        content={content}
-                        headerFooter={proposalBands(draft?.header_footer)}
-                        onHeaderFooter={
-                          draft
-                            ? ({ overrides: _, ...header_footer }) =>
-                                editDraft({ ...draft, header_footer })
-                            : undefined
-                        }
-                        values={map}
-                        logoIcon={
-                          data.settings?.logo_icon
-                            ? `/api/workspace-icon?size=128&v=${encodeURIComponent(data.settings!.logo_icon!.path)}`
-                            : undefined
-                        }
-                        logo={
-                          data.settings?.logo
-                            ? "/api/workspace-logo"
-                            : undefined
-                        }
-                        contentKey={templateLayoutKey}
-                        onPagination={receivePagination}
-                        sheets
-                      />
-                    )}
                     <div
-                      className={`proposal-typography document-reading template-cover ${!content.length ? "empty-sheet-cover" : ""}`}
+                      ref={templatePaper}
+                      data-sheet-view={
+                        mode === "templates" ? "true" : undefined
+                      }
+                      data-editor-density={
+                        templateStyles.layout?.density ?? "comfortable"
+                      }
+                      className={`studio-blocks proposal-typography document-reading ${mode === "templates" ? "template-paged-paper" : ""}`}
+                      style={
+                        mode === "templates"
+                          ? ({
+                              position: "relative",
+                              "--editor-ui-scale": 1,
+                              transform: undefined,
+                              transformOrigin: "top left",
+                              minHeight: undefined,
+                              padding: `${templateMetrics.margins.top * 96}px ${templateMetrics.margins.right * 96}px ${templateMetrics.margins.bottom * 96}px ${templateMetrics.margins.left * 96}px`,
+                            } as CSSProperties)
+                          : undefined
+                      }
                     >
-                      <style>
-                        {fontCss(data.settings)}
-                        {styleFontFaces(templateStyles)}
-                        {documentStyleCss(
-                          templateStyles,
-                          data.settings?.accent_colour,
-                          content,
-                          "editor",
-                        )}
-                      </style>
                       {mode === "templates" && (
-                        <DocumentCover
-                          titleHeadingLevel={2}
-                          contentHeight={
-                            pageGeometry(
-                              resolveStyles(
-                                data.settings,
-                                draft?.style_overrides,
-                              ),
-                              draft?.header_footer
-                                ? proposalBands(draft.header_footer)
-                                : undefined,
-                              1,
-                            ).content.height
-                          }
-                          paperInsets={
-                            pageGeometry(
-                              resolveStyles(
-                                data.settings,
-                                draft?.style_overrides,
-                              ),
-                              draft?.header_footer
-                                ? proposalBands(draft.header_footer)
-                                : undefined,
-                              1,
-                            ).margins
-                          }
-                          title="Proposal title"
-                          cover={draft?.cover}
-                          map={map}
-                          onCover={
-                            mode === "templates"
-                              ? (cover) => editDraft({ ...draft!, cover })
+                        <PagedPaper
+                          allowOverrides={false}
+                          enabled={!phoneSection}
+                          paper={templatePaper}
+                          styles={templateStyles}
+                          content={content}
+                          headerFooter={proposalBands(draft?.header_footer)}
+                          onHeaderFooter={
+                            draft
+                              ? ({ overrides: _, ...header_footer }) =>
+                                  editDraft({ ...draft, header_footer })
                               : undefined
                           }
-                          workspace={data.settings?.company_name}
-                          accent={data.settings?.accent_colour}
+                          values={map}
                           logoIcon={
                             data.settings?.logo_icon
                               ? `/api/workspace-icon?size=128&v=${encodeURIComponent(data.settings!.logo_icon!.path)}`
@@ -2329,402 +2292,409 @@ function TemplatesStudioContent({
                               ? "/api/workspace-logo"
                               : undefined
                           }
-                          company="Client company"
-                          sender={
-                            data.settings?.owner ||
-                            data.settings?.company_name ||
-                            "Company"
-                          }
+                          contentKey={templateLayoutKey}
+                          onPagination={receivePagination}
+                          sheets
                         />
                       )}
-                    </div>
-                    {mode === "templates" && !content.length && (
-                      <button
-                        type="button"
-                        className="empty-document-insert"
-                        aria-label="Add first block"
-                        onClick={(e) => {
-                          setInsertAnchor(e.currentTarget);
-                          setReplaceEmpty(false);
-                          setInsertAt(0);
-                        }}
+                      <div
+                        className={`proposal-typography document-reading template-cover ${!content.length ? "empty-sheet-cover" : ""}`}
                       >
-                        <span className="empty-sheet-plus" aria-hidden="true">
-                          +
-                        </span>
-                        <span>Add your first block</span>
-                      </button>
-                    )}
-                    {pairSignatureNodes(
-                      content,
-                      content.map((b, n) => (
-                        <Sortable
-                          block
-                          draggable={
-                            mode === "templates" || saved?.type === "group"
-                          }
-                          id={String(n)}
-                          spaceBefore={blockSpaces[b.id ?? String(n)]}
-                          customSpacing={
-                            b.style?.margin_above !== undefined ||
-                            content[n - 1]?.style?.margin_below !== undefined
-                          }
-                          label={`block ${n + 1}`}
-                          key={b.id ?? n}
+                        <style>
+                          {fontCss(data.settings)}
+                          {styleFontFaces(templateStyles)}
+                          {documentStyleCss(
+                            templateStyles,
+                            data.settings?.accent_colour,
+                            content,
+                            "editor",
+                          )}
+                        </style>
+                        {mode === "templates" && (
+                          <DocumentCover
+                            titleHeadingLevel={2}
+                            contentHeight={
+                              pageGeometry(
+                                resolveStyles(
+                                  data.settings,
+                                  draft?.style_overrides,
+                                ),
+                                draft?.header_footer
+                                  ? proposalBands(draft.header_footer)
+                                  : undefined,
+                                1,
+                              ).content.height
+                            }
+                            paperInsets={
+                              pageGeometry(
+                                resolveStyles(
+                                  data.settings,
+                                  draft?.style_overrides,
+                                ),
+                                draft?.header_footer
+                                  ? proposalBands(draft.header_footer)
+                                  : undefined,
+                                1,
+                              ).margins
+                            }
+                            title="Proposal title"
+                            cover={draft?.cover}
+                            map={map}
+                            onCover={
+                              mode === "templates"
+                                ? (cover) => editDraft({ ...draft!, cover })
+                                : undefined
+                            }
+                            workspace={data.settings?.company_name}
+                            accent={data.settings?.accent_colour}
+                            logoIcon={
+                              data.settings?.logo_icon
+                                ? `/api/workspace-icon?size=128&v=${encodeURIComponent(data.settings!.logo_icon!.path)}`
+                                : undefined
+                            }
+                            logo={
+                              data.settings?.logo
+                                ? "/api/workspace-logo"
+                                : undefined
+                            }
+                            company="Client company"
+                            sender={
+                              data.settings?.owner ||
+                              data.settings?.company_name ||
+                              "Company"
+                            }
+                          />
+                        )}
+                      </div>
+                      {mode === "templates" && !content.length && (
+                        <button
+                          type="button"
+                          className="empty-document-insert"
+                          aria-label="Add first block"
+                          onClick={(e) => {
+                            setInsertAnchor(e.currentTarget);
+                            setReplaceEmpty(false);
+                            setInsertAt(0);
+                          }}
                         >
-                          <BlockFrame
-                            id={`template-${b.id ?? n}`}
-                            label={`Template block ${n + 1}`}
-                            blockType={b.type}
-                            selectionBar={
-                              b.columns
-                                ? (owner) =>
-                                    selection.selected ===
-                                      `template-${b.id}` && (
-                                      <ColumnActionBar
-                                        owner={owner}
-                                        itemKey={`template-${b.id}`}
-                                        label={`Columns | ${b.columns!.items.length}`}
-                                        onStyle={() =>
-                                          selection.selectStyle(
-                                            `template-${b.id}`,
-                                          )
-                                        }
-                                        onUnwrap={() => unwrapGroup(b.id!)}
-                                        onDelete={() => deleteGroup(b, n)}
-                                        tools={
-                                          <>
-                                            {([-1, 1] as const).map(
-                                              (direction) => (
-                                                <BlockAction
-                                                  key={direction}
-                                                  menuLabel
-                                                  disabled={
-                                                    !canMoveAdjacentBlock(
-                                                      content,
-                                                      b.id!,
-                                                      direction,
-                                                    )
-                                                  }
-                                                  onClick={() =>
-                                                    move((blocks) =>
-                                                      moveAdjacentBlock(
-                                                        blocks,
+                          <span className="empty-sheet-plus" aria-hidden="true">
+                            +
+                          </span>
+                          <span>Add your first block</span>
+                        </button>
+                      )}
+                      {pairSignatureNodes(
+                        content,
+                        content.map((b, n) => (
+                          <Sortable
+                            block
+                            draggable={
+                              mode === "templates" || saved?.type === "group"
+                            }
+                            id={String(n)}
+                            spaceBefore={blockSpaces[b.id ?? String(n)]}
+                            customSpacing={
+                              b.style?.margin_above !== undefined ||
+                              content[n - 1]?.style?.margin_below !== undefined
+                            }
+                            label={`block ${n + 1}`}
+                            key={b.id ?? n}
+                          >
+                            <BlockFrame
+                              id={`template-${b.id ?? n}`}
+                              label={`Template block ${n + 1}`}
+                              blockType={b.type}
+                              selectionBar={
+                                b.columns
+                                  ? (owner) =>
+                                      selection.selected ===
+                                        `template-${b.id}` && (
+                                        <ColumnActionBar
+                                          owner={owner}
+                                          itemKey={`template-${b.id}`}
+                                          label={`Columns | ${b.columns!.items.length}`}
+                                          onStyle={() =>
+                                            selection.selectStyle(
+                                              `template-${b.id}`,
+                                            )
+                                          }
+                                          onUnwrap={() => unwrapGroup(b.id!)}
+                                          onDelete={() => deleteGroup(b, n)}
+                                          tools={
+                                            <>
+                                              {([-1, 1] as const).map(
+                                                (direction) => (
+                                                  <BlockAction
+                                                    key={direction}
+                                                    menuLabel
+                                                    disabled={
+                                                      !canMoveAdjacentBlock(
+                                                        content,
                                                         b.id!,
                                                         direction,
-                                                      ),
-                                                    )
-                                                  }
-                                                >
-                                                  {direction === -1
-                                                    ? "Move up"
-                                                    : "Move down"}
-                                                </BlockAction>
-                                              ),
-                                            )}
-                                            <BlockAction
-                                              menuLabel
-                                              onClick={() => {
-                                                const next = [
-                                                  ...currentContent.current,
-                                                ];
-                                                next.splice(
-                                                  n + 1,
-                                                  0,
-                                                  duplicateBlock(b),
-                                                );
-                                                patch(next);
-                                              }}
-                                            >
-                                              Duplicate block
-                                            </BlockAction>
-                                            {blockFeedback.reuseButton(b)}
-                                          </>
-                                        }
-                                      />
-                                    )
-                                : undefined
-                            }
-                            appearance={{
-                              value: b.style,
-                              settings: data.settings,
-                              styles: templateStyles,
-                              block: b,
-                              onChange: (style) =>
-                                patch(
-                                  currentContent.current.map((v) =>
-                                    v.id === b.id ? { ...v, style } : v,
+                                                      )
+                                                    }
+                                                    onClick={() =>
+                                                      move((blocks) =>
+                                                        moveAdjacentBlock(
+                                                          blocks,
+                                                          b.id!,
+                                                          direction,
+                                                        ),
+                                                      )
+                                                    }
+                                                  >
+                                                    {direction === -1
+                                                      ? "Move up"
+                                                      : "Move down"}
+                                                  </BlockAction>
+                                                ),
+                                              )}
+                                              <BlockAction
+                                                menuLabel
+                                                onClick={() => {
+                                                  const next = [
+                                                    ...currentContent.current,
+                                                  ];
+                                                  next.splice(
+                                                    n + 1,
+                                                    0,
+                                                    duplicateBlock(b),
+                                                  );
+                                                  patch(next);
+                                                }}
+                                              >
+                                                Duplicate block
+                                              </BlockAction>
+                                              {blockFeedback.reuseButton(b)}
+                                            </>
+                                          }
+                                        />
+                                      )
+                                  : undefined
+                              }
+                              appearance={{
+                                value: b.style,
+                                settings: data.settings,
+                                styles: templateStyles,
+                                block: b,
+                                onChange: (style) =>
+                                  patch(
+                                    currentContent.current.map((v) =>
+                                      v.id === b.id ? { ...v, style } : v,
+                                    ),
                                   ),
-                                ),
-                            }}
-                            plainText={b.type === "contract"}
-                            objectAction={
-                              b.type === "pricing_table" ? (
-                                <button
-                                  type="button"
-                                  title="Edit quote"
-                                  onClick={() => openTab("Quote")}
-                                >
-                                  Edit quote
-                                </button>
-                              ) : undefined
-                            }
-                            onUndo={() =>
-                              patch(
-                                content.map((v, j) =>
-                                  j === n
-                                    ? {
-                                        ...v,
-                                        ai_review: {
-                                          source:
-                                            v.ai_review?.source ?? "assistant",
-                                          reviewed: false,
-                                        },
-                                      }
-                                    : v,
-                                ),
-                              )
-                            }
-                            className={`studio-block-card ${phoneSection && !phoneSection.indices.includes(n) ? "phone-section-hidden" : ""} ${b.type === "page_break" ? "sheet-break-marker" : ""}`}
-                            insert={
-                              mode === "templates" || saved?.type === "group"
-                                ? (edge, anchor) => {
-                                    setInsertAnchor(anchor);
-                                    setReplaceEmpty(false);
-                                    setInsertAt(n + (edge === "below" ? 1 : 0));
-                                  }
-                                : undefined
-                            }
-                            onInsertField={
-                              ["paragraph", "heading"].includes(b.type)
-                                ? (path) => {
-                                    patch(
-                                      content.map((v, j) =>
-                                        j === n ? appendField(v, path) : v,
-                                      ),
-                                    );
-                                    focusInserted(`template-${b.id}`, true);
-                                  }
-                                : undefined
-                            }
-                            ai={!!b.ai_review && !b.ai_review.reviewed}
-                            onReviewed={() =>
-                              patch(
-                                content.map((v, j) =>
-                                  j === n
-                                    ? {
-                                        ...v,
-                                        ai_review: {
-                                          source:
-                                            v.ai_review?.source ?? "assistant",
-                                          reviewed: true,
-                                        },
-                                      }
-                                    : v,
-                                ),
-                              )
-                            }
-                            tools={
-                              <>
-                                {b.type === "columns" && (
-                                  <BlockAction
-                                    menuLabel
-                                    onClick={() => {
+                              }}
+                              plainText={b.type === "contract"}
+                              objectAction={
+                                b.type === "pricing_table" ? (
+                                  <button
+                                    type="button"
+                                    title="Edit quote"
+                                    onClick={() => openTab("Quote")}
+                                  >
+                                    Edit quote
+                                  </button>
+                                ) : undefined
+                              }
+                              onUndo={() =>
+                                patch(
+                                  content.map((v, j) =>
+                                    j === n
+                                      ? {
+                                          ...v,
+                                          ai_review: {
+                                            source:
+                                              v.ai_review?.source ??
+                                              "assistant",
+                                            reviewed: false,
+                                          },
+                                        }
+                                      : v,
+                                  ),
+                                )
+                              }
+                              className={`studio-block-card ${phoneSection && !phoneSection.indices.includes(n) ? "phone-section-hidden" : ""} ${b.type === "page_break" ? "sheet-break-marker" : ""}`}
+                              insert={
+                                mode === "templates" || saved?.type === "group"
+                                  ? (edge, anchor) => {
+                                      setInsertAnchor(anchor);
+                                      setReplaceEmpty(false);
+                                      setInsertAt(
+                                        n + (edge === "below" ? 1 : 0),
+                                      );
+                                    }
+                                  : undefined
+                              }
+                              onInsertField={
+                                ["paragraph", "heading"].includes(b.type)
+                                  ? (path) => {
                                       patch(
-                                        unwrapColumns(
-                                          currentContent.current,
-                                          b.id!,
+                                        content.map((v, j) =>
+                                          j === n ? appendField(v, path) : v,
                                         ),
                                       );
-                                      selection.clear();
+                                      focusInserted(`template-${b.id}`, true);
+                                    }
+                                  : undefined
+                              }
+                              ai={!!b.ai_review && !b.ai_review.reviewed}
+                              onReviewed={() =>
+                                patch(
+                                  content.map((v, j) =>
+                                    j === n
+                                      ? {
+                                          ...v,
+                                          ai_review: {
+                                            source:
+                                              v.ai_review?.source ??
+                                              "assistant",
+                                            reviewed: true,
+                                          },
+                                        }
+                                      : v,
+                                  ),
+                                )
+                              }
+                              tools={
+                                <>
+                                  {b.type === "columns" && (
+                                    <BlockAction
+                                      menuLabel
+                                      onClick={() => {
+                                        patch(
+                                          unwrapColumns(
+                                            currentContent.current,
+                                            b.id!,
+                                          ),
+                                        );
+                                        selection.clear();
+                                      }}
+                                    >
+                                      Unwrap columns
+                                    </BlockAction>
+                                  )}
+                                  <BlockAction
+                                    aria-label="Block settings"
+                                    onClick={() => {
+                                      setClauseIndex(0);
+                                      setIndex(n);
                                     }}
                                   >
-                                    Unwrap columns
+                                    Block settings
                                   </BlockAction>
-                                )}
-                                <BlockAction
-                                  aria-label="Block settings"
-                                  onClick={() => {
-                                    setClauseIndex(0);
-                                    setIndex(n);
-                                  }}
-                                >
-                                  Block settings
-                                </BlockAction>
-                                {(mode === "templates" ||
-                                  saved?.type === "group") && (
-                                  <>
-                                    <BlockAction
-                                      aria-label={`Move block ${n + 1} up`}
-                                      disabled={
-                                        !canMoveAdjacentBlock(
-                                          content,
-                                          b.id!,
-                                          -1,
-                                        )
-                                      }
-                                      onClick={() =>
-                                        move((blocks) =>
-                                          moveAdjacentBlock(blocks, b.id!, -1),
-                                        )
-                                      }
-                                    >
-                                      Move up
-                                    </BlockAction>
-                                    <BlockAction
-                                      aria-label={`Move block ${n + 1} down`}
-                                      disabled={
-                                        !canMoveAdjacentBlock(content, b.id!, 1)
-                                      }
-                                      onClick={() =>
-                                        move((blocks) =>
-                                          moveAdjacentBlock(blocks, b.id!, 1),
-                                        )
-                                      }
-                                    >
-                                      Move down
-                                    </BlockAction>
-                                    {![
-                                      "pricing_table",
-                                      "signature_block",
-                                    ].includes(b.type) && (
+                                  {(mode === "templates" ||
+                                    saved?.type === "group") && (
+                                    <>
                                       <BlockAction
-                                        aria-label="Duplicate block"
-                                        onClick={() => {
-                                          const next = [
-                                            ...currentContent.current,
-                                          ];
-                                          next.splice(
-                                            n + 1,
-                                            0,
-                                            duplicateBlock(b),
-                                          );
-                                          patch(next);
-                                        }}
+                                        aria-label={`Move block ${n + 1} up`}
+                                        disabled={
+                                          !canMoveAdjacentBlock(
+                                            content,
+                                            b.id!,
+                                            -1,
+                                          )
+                                        }
+                                        onClick={() =>
+                                          move((blocks) =>
+                                            moveAdjacentBlock(
+                                              blocks,
+                                              b.id!,
+                                              -1,
+                                            ),
+                                          )
+                                        }
                                       >
-                                        Duplicate block
+                                        Move up
                                       </BlockAction>
-                                    )}
-                                    {blockFeedback.reuseButton(b)}
-                                    <BlockAction
-                                      aria-label="Delete block"
-                                      onClick={() =>
-                                        blockFeedback.remove(
-                                          b,
-                                          () => {
-                                            patch(
-                                              currentContent.current.filter(
-                                                (v) => v !== b,
-                                              ),
-                                            );
-                                            setIndex(null);
-                                          },
-                                          () => {
+                                      <BlockAction
+                                        aria-label={`Move block ${n + 1} down`}
+                                        disabled={
+                                          !canMoveAdjacentBlock(
+                                            content,
+                                            b.id!,
+                                            1,
+                                          )
+                                        }
+                                        onClick={() =>
+                                          move((blocks) =>
+                                            moveAdjacentBlock(blocks, b.id!, 1),
+                                          )
+                                        }
+                                      >
+                                        Move down
+                                      </BlockAction>
+                                      {![
+                                        "pricing_table",
+                                        "signature_block",
+                                      ].includes(b.type) && (
+                                        <BlockAction
+                                          aria-label="Duplicate block"
+                                          onClick={() => {
                                             const next = [
                                               ...currentContent.current,
                                             ];
                                             next.splice(
-                                              Math.min(n, next.length),
+                                              n + 1,
                                               0,
-                                              b,
+                                              duplicateBlock(b),
                                             );
                                             patch(next);
-                                          },
-                                        )
-                                      }
-                                    >
-                                      Delete block
-                                    </BlockAction>
-                                  </>
-                                )}
-                              </>
-                            }
-                          >
-                            <div
-                              className="block-open"
-                              onClick={
-                                b.columns
-                                  ? undefined
-                                  : () =>
-                                      selection.select(`template-${b.id ?? n}`)
+                                          }}
+                                        >
+                                          Duplicate block
+                                        </BlockAction>
+                                      )}
+                                      {blockFeedback.reuseButton(b)}
+                                      <BlockAction
+                                        aria-label="Delete block"
+                                        onClick={() =>
+                                          blockFeedback.remove(
+                                            b,
+                                            () => {
+                                              patch(
+                                                currentContent.current.filter(
+                                                  (v) => v !== b,
+                                                ),
+                                              );
+                                              setIndex(null);
+                                            },
+                                            () => {
+                                              const next = [
+                                                ...currentContent.current,
+                                              ];
+                                              next.splice(
+                                                Math.min(n, next.length),
+                                                0,
+                                                b,
+                                              );
+                                              patch(next);
+                                            },
+                                          )
+                                        }
+                                      >
+                                        Delete block
+                                      </BlockAction>
+                                    </>
+                                  )}
+                                </>
                               }
                             >
-                              {b.type === "paragraph" ? (
-                                <FieldEditor
-                                  map={map}
-                                  showNames={false}
-                                  value={
-                                    b.content ?? {
-                                      type: "doc",
-                                      content: [
-                                        {
-                                          type: "paragraph",
-                                          content: b.text
-                                            ? [{ type: "text", text: b.text }]
-                                            : [],
-                                        },
-                                      ],
-                                    }
-                                  }
-                                  onChange={(value) =>
-                                    patch(
-                                      content.map((v, j) =>
-                                        j === n
-                                          ? {
-                                              ...b,
-                                              content: value,
-                                              text: undefined,
-                                            }
-                                          : v,
-                                      ),
-                                    )
-                                  }
-                                  onTextStyle={(level, text, afterFocus) => {
-                                    patch(
-                                      content.map((v, j) =>
-                                        j === n
-                                          ? convertTextStyle(b, level, text)
-                                          : v,
-                                      ),
-                                    );
-                                    if (!templatePanels.phone || afterFocus)
-                                      focusInserted(
-                                        `template-${b.id}`,
-                                        true,
-                                        afterFocus,
-                                      );
-                                  }}
-                                  onSlash={(anchor) => {
-                                    setInsertAnchor(anchor ?? null);
-                                    setReplaceEmpty(true);
-                                    setInsertAt(n);
-                                  }}
-                                />
-                              ) : b.type === "heading" ? (
-                                <HeadingElement
-                                  level={b.level ?? 1}
-                                  className="document-heading-edit"
-                                  data-heading-level={b.level ?? 1}
-                                >
+                              <div
+                                className="block-open"
+                                onClick={
+                                  b.columns
+                                    ? undefined
+                                    : () =>
+                                        selection.select(
+                                          `template-${b.id ?? n}`,
+                                        )
+                                }
+                              >
+                                {b.type === "paragraph" ? (
                                   <FieldEditor
-                                    label={`Heading ${n + 1}`}
-                                    textLevel={b.level ?? 1}
                                     map={map}
                                     showNames={false}
-                                    onTextStyle={(level, _text, afterFocus) => {
-                                      patch(
-                                        content.map((v, j) =>
-                                          j === n
-                                            ? convertTextStyle(b, level)
-                                            : v,
-                                        ),
-                                      );
-                                      focusInserted(
-                                        `template-${b.id}`,
-                                        true,
-                                        afterFocus,
-                                      );
-                                    }}
                                     value={
                                       b.content ?? {
                                         type: "doc",
@@ -2745,392 +2715,486 @@ function TemplatesStudioContent({
                                             ? {
                                                 ...b,
                                                 content: value,
-                                                rich_heading: true,
-                                                text: blockText({
-                                                  type: "heading",
-                                                  content: value,
-                                                }).replace(/[\r\n]+/g, " "),
+                                                text: undefined,
                                               }
                                             : v,
                                         ),
                                       )
                                     }
-                                  />
-                                </HeadingElement>
-                              ) : b.type === "columns" && b.columns ? (
-                                <ColumnsEditor
-                                  block={b}
-                                  map={map}
-                                  styles={templateStyles}
-                                  settings={data.settings}
-                                  prefix="template-"
-                                  saved={data.library}
-                                  onChange={(next) =>
-                                    patch(
-                                      currentContent.current.map((v) =>
-                                        v.id === b.id ? next : v,
-                                      ),
-                                    )
-                                  }
-                                  onUnwrap={() => unwrapGroup(b.id!)}
-                                  onDelete={() => deleteGroup(b, n)}
-                                  excess={
-                                    browserPages?.overflowColumns?.find(
-                                      (item) => item.block === b.id,
-                                    )?.excess
-                                  }
-                                  reuse={blockFeedback.reuse}
-                                  renderLink={
-                                    mode === "templates" && !draft?.starter_key
-                                      ? (child) => (
-                                          <LinkedBlockNote
-                                            block={child}
-                                            content={content}
-                                            library={data.library}
-                                            onChange={patch}
-                                          />
-                                        )
-                                      : undefined
-                                  }
-                                />
-                              ) : b.type === "image" ? (
-                                <SelectableImage
-                                  value={{ ...b, src: b.src ?? "" }}
-                                  onChange={(image) =>
-                                    patch(
-                                      currentContent.current.map((v) =>
-                                        v.id === b.id ? { ...v, ...image } : v,
-                                      ),
-                                    )
-                                  }
-                                  onDelete={() =>
-                                    mode === "blocks" && saved?.type !== "group"
-                                      ? void deleteSaved()
-                                      : blockFeedback.remove(
-                                          b,
-                                          () =>
-                                            patch(
-                                              currentContent.current.filter(
-                                                (v) => v.id !== b.id,
-                                              ),
-                                            ),
-                                          () => {
-                                            const next = [
-                                              ...currentContent.current,
-                                            ];
-                                            next.splice(
-                                              Math.min(n, next.length),
-                                              0,
-                                              b,
-                                            );
-                                            patch(next);
-                                          },
-                                        )
-                                  }
-                                />
-                              ) : b.type === "signature_block" ? (
-                                <div
-                                  dangerouslySetInnerHTML={{
-                                    __html: signatureHtml({
-                                      role: b.role ?? "client",
-                                      name:
-                                        b.role === "company"
-                                          ? data.settings?.company_signatory
-                                              ?.name ||
-                                            data.settings?.owner ||
-                                            "Company"
-                                          : "Client",
-                                      company:
-                                        b.role === "company"
-                                          ? data.settings?.company_name || ""
-                                          : "Client company",
-                                      title:
-                                        b.role === "company"
-                                          ? data.settings?.company_signatory
-                                              ?.title
-                                          : "",
-                                    }),
-                                  }}
-                                />
-                              ) : b.type === "contract" ? (
-                                <h2>
-                                  <HeadingTokens
-                                    text={
-                                      b.text || "Statement of Work & Contract"
-                                    }
-                                    map={map}
-                                  />
-                                </h2>
-                              ) : b.type === "pricing_table" ? (
-                                <>
-                                  <div
-                                    dangerouslySetInnerHTML={{
-                                      __html: documentQuote(
-                                        templatePreview.quote,
-                                        data.settings?.currency ?? "USD",
-                                        data.settings?.money?.cents,
-                                        quoteLayout(templateStyles),
-                                      ),
+                                    onTextStyle={(level, text, afterFocus) => {
+                                      patch(
+                                        content.map((v, j) =>
+                                          j === n
+                                            ? convertTextStyle(b, level, text)
+                                            : v,
+                                        ),
+                                      );
+                                      if (!templatePanels.phone || afterFocus)
+                                        focusInserted(
+                                          `template-${b.id}`,
+                                          true,
+                                          afterFocus,
+                                        );
+                                    }}
+                                    onSlash={(anchor) => {
+                                      setInsertAnchor(anchor ?? null);
+                                      setReplaceEmpty(true);
+                                      setInsertAt(n);
                                     }}
                                   />
-                                </>
-                              ) : ["heading", "paragraph"].includes(b.type) ? (
-                                <div
-                                  className="template-text-preview"
-                                  dangerouslySetInnerHTML={{
-                                    __html: templateTextPreview(b, map),
-                                  }}
-                                />
-                              ) : b.type === "variable" ? (
-                                <HeadingTokens
-                                  text={`{{${b.path ?? ""}}}`}
-                                  map={map}
-                                />
-                              ) : (
-                                <strong>{blockName(b)}</strong>
-                              )}
-                              <small>{blockName(b)}</small>
-                            </div>
-                            {b.type === "contract" && (
-                              <Reorder
-                                ids={(b.clauses ?? []).map((c) => c.id)}
-                                onMove={(from, to) => {
-                                  selection.clear();
-                                  const clauses = [...b.clauses!];
-                                  const [moved] = clauses.splice(
-                                    clauses.findIndex((c) => c.id === from),
-                                    1,
-                                  );
-                                  clauses.splice(
-                                    b.clauses!.findIndex((c) => c.id === to),
-                                    0,
-                                    moved,
-                                  );
-                                  patch(
-                                    content.map((v, j) =>
-                                      j === n ? { ...b, clauses } : v,
-                                    ),
-                                  );
-                                  setIndex(null);
-                                }}
-                              >
-                                <div className="contract-clause-list">
-                                  {b.clauses?.map((c, k) => (
-                                    <Sortable
-                                      block
-                                      id={c.id}
-                                      label={`clause ${k + 1}`}
-                                      key={c.id}
-                                    >
-                                      <BlockFrame
-                                        id={`template-clause-${c.id}`}
-                                        label={`Template clause ${k + 1}`}
-                                        className="studio-clause-frame"
-                                        plainText
-                                        tools={
-                                          <>
-                                            <BlockAction
-                                              aria-label="Clause settings"
-                                              onClick={() => {
-                                                setClauseIndex(k);
-                                                setIndex(n);
-                                              }}
-                                            >
-                                              Clause settings
-                                            </BlockAction>
-                                            <BlockAction
-                                              aria-label="Move clause up"
-                                              disabled={k === 0}
-                                              onClick={() => {
-                                                const clauses = [...b.clauses!];
-                                                [clauses[k - 1], clauses[k]] = [
-                                                  clauses[k],
-                                                  clauses[k - 1],
-                                                ];
-                                                patch(
-                                                  content.map((v, j) =>
-                                                    j === n
-                                                      ? { ...b, clauses }
-                                                      : v,
-                                                  ),
-                                                );
-                                                setIndex(null);
-                                              }}
-                                            >
-                                              Move clause up
-                                            </BlockAction>
-                                            <BlockAction
-                                              aria-label="Move clause down"
-                                              disabled={
-                                                k === b.clauses!.length - 1
-                                              }
-                                              onClick={() => {
-                                                const clauses = [...b.clauses!];
-                                                [clauses[k + 1], clauses[k]] = [
-                                                  clauses[k],
-                                                  clauses[k + 1],
-                                                ];
-                                                patch(
-                                                  content.map((v, j) =>
-                                                    j === n
-                                                      ? { ...b, clauses }
-                                                      : v,
-                                                  ),
-                                                );
-                                                setIndex(null);
-                                              }}
-                                            >
-                                              Move clause down
-                                            </BlockAction>
-                                            {blockFeedback.reuseButton({
-                                              id: c.id,
-                                              type: "contract",
-                                              text: c.heading,
-                                              clauses: [c],
-                                            })}
-                                            <BlockAction
-                                              aria-label="Delete clause"
-                                              onClick={() =>
-                                                blockFeedback.remove(
-                                                  { type: "contract" },
-                                                  () => {
-                                                    patch(
-                                                      currentContent.current.map(
-                                                        (v) =>
-                                                          v === b
-                                                            ? {
-                                                                ...b,
-                                                                clauses:
-                                                                  b.clauses!.filter(
-                                                                    (v) =>
-                                                                      v.id !==
-                                                                      c.id,
-                                                                  ),
-                                                              }
-                                                            : v,
-                                                      ),
-                                                    );
-                                                    setIndex(null);
-                                                  },
-                                                  () => {
-                                                    patch(
-                                                      currentContent.current.map(
-                                                        (v) => {
-                                                          if (v.id !== b.id)
-                                                            return v;
-                                                          const clauses = [
-                                                            ...(v.clauses ??
-                                                              []),
-                                                          ];
-                                                          clauses.splice(
-                                                            Math.min(
-                                                              k,
-                                                              clauses.length,
-                                                            ),
-                                                            0,
-                                                            c,
-                                                          );
-                                                          return {
-                                                            ...v,
-                                                            clauses,
-                                                          };
-                                                        },
-                                                      ),
-                                                    );
-                                                  },
-                                                )
-                                              }
-                                            >
-                                              Delete clause
-                                            </BlockAction>
-                                          </>
+                                ) : b.type === "heading" ? (
+                                  <HeadingElement
+                                    level={b.level ?? 1}
+                                    className="document-heading-edit"
+                                    data-heading-level={b.level ?? 1}
+                                  >
+                                    <FieldEditor
+                                      label={`Heading ${n + 1}`}
+                                      textLevel={b.level ?? 1}
+                                      map={map}
+                                      showNames={false}
+                                      onTextStyle={(
+                                        level,
+                                        _text,
+                                        afterFocus,
+                                      ) => {
+                                        patch(
+                                          content.map((v, j) =>
+                                            j === n
+                                              ? convertTextStyle(b, level)
+                                              : v,
+                                          ),
+                                        );
+                                        focusInserted(
+                                          `template-${b.id}`,
+                                          true,
+                                          afterFocus,
+                                        );
+                                      }}
+                                      value={
+                                        b.content ?? {
+                                          type: "doc",
+                                          content: [
+                                            {
+                                              type: "paragraph",
+                                              content: b.text
+                                                ? [
+                                                    {
+                                                      type: "text",
+                                                      text: b.text,
+                                                    },
+                                                  ]
+                                                : [],
+                                            },
+                                          ],
                                         }
+                                      }
+                                      onChange={(value) =>
+                                        patch(
+                                          content.map((v, j) =>
+                                            j === n
+                                              ? {
+                                                  ...b,
+                                                  content: value,
+                                                  rich_heading: true,
+                                                  text: blockText({
+                                                    type: "heading",
+                                                    content: value,
+                                                  }).replace(/[\r\n]+/g, " "),
+                                                }
+                                              : v,
+                                          ),
+                                        )
+                                      }
+                                    />
+                                  </HeadingElement>
+                                ) : b.type === "columns" && b.columns ? (
+                                  <ColumnsEditor
+                                    block={b}
+                                    map={map}
+                                    styles={templateStyles}
+                                    settings={data.settings}
+                                    prefix="template-"
+                                    saved={data.library}
+                                    onChange={(next) =>
+                                      patch(
+                                        currentContent.current.map((v) =>
+                                          v.id === b.id ? next : v,
+                                        ),
+                                      )
+                                    }
+                                    onUnwrap={() => unwrapGroup(b.id!)}
+                                    onDelete={() => deleteGroup(b, n)}
+                                    excess={
+                                      browserPages?.overflowColumns?.find(
+                                        (item) => item.block === b.id,
+                                      )?.excess
+                                    }
+                                    reuse={blockFeedback.reuse}
+                                    renderLink={
+                                      mode === "templates" &&
+                                      !draft?.starter_key
+                                        ? (child) => (
+                                            <LinkedBlockNote
+                                              block={child}
+                                              content={content}
+                                              library={data.library}
+                                              onChange={patch}
+                                            />
+                                          )
+                                        : undefined
+                                    }
+                                  />
+                                ) : b.type === "image" ? (
+                                  <SelectableImage
+                                    value={{ ...b, src: b.src ?? "" }}
+                                    onChange={(image) =>
+                                      patch(
+                                        currentContent.current.map((v) =>
+                                          v.id === b.id
+                                            ? { ...v, ...image }
+                                            : v,
+                                        ),
+                                      )
+                                    }
+                                    onDelete={() =>
+                                      mode === "blocks" &&
+                                      saved?.type !== "group"
+                                        ? void deleteSaved()
+                                        : blockFeedback.remove(
+                                            b,
+                                            () =>
+                                              patch(
+                                                currentContent.current.filter(
+                                                  (v) => v.id !== b.id,
+                                                ),
+                                              ),
+                                            () => {
+                                              const next = [
+                                                ...currentContent.current,
+                                              ];
+                                              next.splice(
+                                                Math.min(n, next.length),
+                                                0,
+                                                b,
+                                              );
+                                              patch(next);
+                                            },
+                                          )
+                                    }
+                                  />
+                                ) : b.type === "signature_block" ? (
+                                  <div
+                                    dangerouslySetInnerHTML={{
+                                      __html: signatureHtml({
+                                        role: b.role ?? "client",
+                                        name:
+                                          b.role === "company"
+                                            ? data.settings?.company_signatory
+                                                ?.name ||
+                                              data.settings?.owner ||
+                                              "Company"
+                                            : "Client",
+                                        company:
+                                          b.role === "company"
+                                            ? data.settings?.company_name || ""
+                                            : "Client company",
+                                        title:
+                                          b.role === "company"
+                                            ? data.settings?.company_signatory
+                                                ?.title
+                                            : "",
+                                      }),
+                                    }}
+                                  />
+                                ) : b.type === "contract" ? (
+                                  <h2>
+                                    <HeadingTokens
+                                      text={
+                                        b.text || "Statement of Work & Contract"
+                                      }
+                                      map={map}
+                                    />
+                                  </h2>
+                                ) : b.type === "pricing_table" ? (
+                                  <>
+                                    <div
+                                      dangerouslySetInnerHTML={{
+                                        __html: documentQuote(
+                                          templatePreview.quote,
+                                          data.settings?.currency ?? "USD",
+                                          data.settings?.money?.cents,
+                                          quoteLayout(templateStyles),
+                                        ),
+                                      }}
+                                    />
+                                  </>
+                                ) : ["heading", "paragraph"].includes(
+                                    b.type,
+                                  ) ? (
+                                  <div
+                                    className="template-text-preview"
+                                    dangerouslySetInnerHTML={{
+                                      __html: templateTextPreview(b, map),
+                                    }}
+                                  />
+                                ) : b.type === "variable" ? (
+                                  <HeadingTokens
+                                    text={`{{${b.path ?? ""}}}`}
+                                    map={map}
+                                  />
+                                ) : (
+                                  <strong>{blockName(b)}</strong>
+                                )}
+                                <small>{blockName(b)}</small>
+                              </div>
+                              {b.type === "contract" && (
+                                <Reorder
+                                  ids={(b.clauses ?? []).map((c) => c.id)}
+                                  onMove={(from, to) => {
+                                    selection.clear();
+                                    const clauses = [...b.clauses!];
+                                    const [moved] = clauses.splice(
+                                      clauses.findIndex((c) => c.id === from),
+                                      1,
+                                    );
+                                    clauses.splice(
+                                      b.clauses!.findIndex((c) => c.id === to),
+                                      0,
+                                      moved,
+                                    );
+                                    patch(
+                                      content.map((v, j) =>
+                                        j === n ? { ...b, clauses } : v,
+                                      ),
+                                    );
+                                    setIndex(null);
+                                  }}
+                                >
+                                  <div className="contract-clause-list">
+                                    {b.clauses?.map((c, k) => (
+                                      <Sortable
+                                        block
+                                        id={c.id}
+                                        label={`clause ${k + 1}`}
+                                        key={c.id}
                                       >
-                                        <div
-                                          className="clause-open"
-                                          onClick={() =>
-                                            selection.select(
-                                              `template-clause-${c.id}`,
-                                            )
+                                        <BlockFrame
+                                          id={`template-clause-${c.id}`}
+                                          label={`Template clause ${k + 1}`}
+                                          className="studio-clause-frame"
+                                          plainText
+                                          tools={
+                                            <>
+                                              <BlockAction
+                                                aria-label="Clause settings"
+                                                onClick={() => {
+                                                  setClauseIndex(k);
+                                                  setIndex(n);
+                                                }}
+                                              >
+                                                Clause settings
+                                              </BlockAction>
+                                              <BlockAction
+                                                aria-label="Move clause up"
+                                                disabled={k === 0}
+                                                onClick={() => {
+                                                  const clauses = [
+                                                    ...b.clauses!,
+                                                  ];
+                                                  [clauses[k - 1], clauses[k]] =
+                                                    [
+                                                      clauses[k],
+                                                      clauses[k - 1],
+                                                    ];
+                                                  patch(
+                                                    content.map((v, j) =>
+                                                      j === n
+                                                        ? { ...b, clauses }
+                                                        : v,
+                                                    ),
+                                                  );
+                                                  setIndex(null);
+                                                }}
+                                              >
+                                                Move clause up
+                                              </BlockAction>
+                                              <BlockAction
+                                                aria-label="Move clause down"
+                                                disabled={
+                                                  k === b.clauses!.length - 1
+                                                }
+                                                onClick={() => {
+                                                  const clauses = [
+                                                    ...b.clauses!,
+                                                  ];
+                                                  [clauses[k + 1], clauses[k]] =
+                                                    [
+                                                      clauses[k],
+                                                      clauses[k + 1],
+                                                    ];
+                                                  patch(
+                                                    content.map((v, j) =>
+                                                      j === n
+                                                        ? { ...b, clauses }
+                                                        : v,
+                                                    ),
+                                                  );
+                                                  setIndex(null);
+                                                }}
+                                              >
+                                                Move clause down
+                                              </BlockAction>
+                                              {blockFeedback.reuseButton({
+                                                id: c.id,
+                                                type: "contract",
+                                                text: c.heading,
+                                                clauses: [c],
+                                              })}
+                                              <BlockAction
+                                                aria-label="Delete clause"
+                                                onClick={() =>
+                                                  blockFeedback.remove(
+                                                    { type: "contract" },
+                                                    () => {
+                                                      patch(
+                                                        currentContent.current.map(
+                                                          (v) =>
+                                                            v === b
+                                                              ? {
+                                                                  ...b,
+                                                                  clauses:
+                                                                    b.clauses!.filter(
+                                                                      (v) =>
+                                                                        v.id !==
+                                                                        c.id,
+                                                                    ),
+                                                                }
+                                                              : v,
+                                                        ),
+                                                      );
+                                                      setIndex(null);
+                                                    },
+                                                    () => {
+                                                      patch(
+                                                        currentContent.current.map(
+                                                          (v) => {
+                                                            if (v.id !== b.id)
+                                                              return v;
+                                                            const clauses = [
+                                                              ...(v.clauses ??
+                                                                []),
+                                                            ];
+                                                            clauses.splice(
+                                                              Math.min(
+                                                                k,
+                                                                clauses.length,
+                                                              ),
+                                                              0,
+                                                              c,
+                                                            );
+                                                            return {
+                                                              ...v,
+                                                              clauses,
+                                                            };
+                                                          },
+                                                        ),
+                                                      );
+                                                    },
+                                                  )
+                                                }
+                                              >
+                                                Delete clause
+                                              </BlockAction>
+                                            </>
                                           }
                                         >
-                                          <h3>
-                                            <HeadingTokens
-                                              text={c.heading}
-                                              map={map}
-                                            />
-                                          </h3>
-                                          {c.show_when && (
-                                            <small>
-                                              Shown when |{" "}
-                                              {c.show_when.kind ===
-                                              "oiot_plan_selected"
-                                                ? `${oiotPlan.name} care plan`
-                                                : (data.catalog.find(
-                                                    (i) =>
-                                                      i.id ===
-                                                      clauseCatalogItem(c),
-                                                  )?.name ??
-                                                  "Unavailable item")}{" "}
-                                              selected
-                                            </small>
-                                          )}
-                                          <PlainClauseText
-                                            label={`Clause ${k + 1} body`}
-                                            value={c.body}
-                                            boldRunIns={finalOiotClause(c)}
-                                            map={map}
-                                            onChange={(body) =>
-                                              patch(
-                                                currentContent.current.map(
-                                                  (v) =>
-                                                    v.id === b.id
-                                                      ? {
-                                                          ...v,
-                                                          clauses:
-                                                            v.clauses!.map(
-                                                              (clause) =>
-                                                                clause.id ===
-                                                                c.id
-                                                                  ? {
-                                                                      ...clause,
-                                                                      body,
-                                                                    }
-                                                                  : clause,
-                                                            ),
-                                                        }
-                                                      : v,
-                                                ),
+                                          <div
+                                            className="clause-open"
+                                            onClick={() =>
+                                              selection.select(
+                                                `template-clause-${c.id}`,
                                               )
                                             }
-                                          />
-                                        </div>
-                                      </BlockFrame>
-                                    </Sortable>
-                                  ))}
-                                </div>
-                              </Reorder>
-                            )}
-                            {mode === "templates" && !draft?.starter_key && (
-                              <LinkedBlockNote
-                                block={b}
-                                content={content}
-                                library={data.library}
-                                onChange={patch}
-                              />
-                            )}
-                          </BlockFrame>
-                        </Sortable>
-                      )),
-                      undefined,
-                    )}
-                    {mode === "templates" && (
-                      <DocumentPagination pagination={browserPages?.plan} />
-                    )}
-                  </div>
-                </Reorder>
+                                          >
+                                            <h3>
+                                              <HeadingTokens
+                                                text={c.heading}
+                                                map={map}
+                                              />
+                                            </h3>
+                                            {c.show_when && (
+                                              <small>
+                                                Shown when |{" "}
+                                                {c.show_when.kind ===
+                                                "oiot_plan_selected"
+                                                  ? `${oiotPlan.name} care plan`
+                                                  : (data.catalog.find(
+                                                      (i) =>
+                                                        i.id ===
+                                                        clauseCatalogItem(c),
+                                                    )?.name ??
+                                                    "Unavailable item")}{" "}
+                                                selected
+                                              </small>
+                                            )}
+                                            <PlainClauseText
+                                              label={`Clause ${k + 1} body`}
+                                              value={c.body}
+                                              boldRunIns={finalOiotClause(c)}
+                                              map={map}
+                                              onChange={(body) =>
+                                                patch(
+                                                  currentContent.current.map(
+                                                    (v) =>
+                                                      v.id === b.id
+                                                        ? {
+                                                            ...v,
+                                                            clauses:
+                                                              v.clauses!.map(
+                                                                (clause) =>
+                                                                  clause.id ===
+                                                                  c.id
+                                                                    ? {
+                                                                        ...clause,
+                                                                        body,
+                                                                      }
+                                                                    : clause,
+                                                              ),
+                                                          }
+                                                        : v,
+                                                  ),
+                                                )
+                                              }
+                                            />
+                                          </div>
+                                        </BlockFrame>
+                                      </Sortable>
+                                    ))}
+                                  </div>
+                                </Reorder>
+                              )}
+                              {mode === "templates" && !draft?.starter_key && (
+                                <LinkedBlockNote
+                                  block={b}
+                                  content={content}
+                                  library={data.library}
+                                  onChange={patch}
+                                />
+                              )}
+                            </BlockFrame>
+                          </Sortable>
+                        )),
+                        undefined,
+                      )}
+                      {mode === "templates" && (
+                        <DocumentPagination pagination={browserPages?.plan} />
+                      )}
+                    </div>
+                  </Reorder>
+                </div>
               </div>
-            </div>
+            </ReadOnlyRegion>
             {mode === "blocks" && (
               <p className="saved-block-footer staff-surface staff-surface-note">
                 Sent proposals that aren't signed yet update on the same link
@@ -3150,116 +3214,118 @@ function TemplatesStudioContent({
           </Empty>
         )}
       </section>
-      <ToolsPanel
-        tab={tab}
-        tabs={panelTabs}
-        sheetTitle={
-          tab === "Styles" &&
-          selection.selected &&
-          isColumnStyleKey(selection.selected)
-            ? "Column style"
-            : undefined
-        }
-        label={mode === "templates" ? "Template tools" : "Block tools"}
-        open={
-          templatePanels.phone || !templatePanels.canRight
-            ? templateToolsOpen
-            : templatePanels.right
-        }
-        mode={templatePanels.phone ? "sheet" : templatePanels.mode}
-        onTab={openTab}
-        onToggle={toggleTemplateRight}
-        totals=""
-        phoneDock={false}
-        actions={
-          templatePanels.phone ? (
-            <div className="studio-phone-menu-actions">
-              <TemplateHistoryControls inline />
-              {mode === "templates" ? (
-                <>
-                  <Button
-                    onClick={() => {
-                      setTemplateToolsOpen(false);
-                      setTemplateListOpen(true);
-                    }}
-                  >
-                    Sections
-                  </Button>
-                  {draft?.starter_key ? (
-                    <div
-                      role="menu"
-                      className="starter-actions-menu"
-                      onClick={() => setTemplateToolsOpen(false)}
-                    >
-                      {starterActions.items}
-                    </div>
-                  ) : (
-                    <label className="check">
-                      <Switch
-                        checked={draft!.active}
-                        onChange={(e) =>
-                          editDraft({ ...draft!, active: e.target.checked })
-                        }
-                      />
-                      Available for new proposals
-                    </label>
-                  )}
-                  {draft?.connector_restore_event_id && (
+      <ReadOnlyRegion locked={held}>
+        <ToolsPanel
+          tab={tab}
+          tabs={panelTabs}
+          sheetTitle={
+            tab === "Styles" &&
+            selection.selected &&
+            isColumnStyleKey(selection.selected)
+              ? "Column style"
+              : undefined
+          }
+          label={mode === "templates" ? "Template tools" : "Block tools"}
+          open={
+            templatePanels.phone || !templatePanels.canRight
+              ? templateToolsOpen
+              : templatePanels.right
+          }
+          mode={templatePanels.phone ? "sheet" : templatePanels.mode}
+          onTab={openTab}
+          onToggle={toggleTemplateRight}
+          totals=""
+          phoneDock={false}
+          actions={
+            templatePanels.phone ? (
+              <div className="studio-phone-menu-actions">
+                <TemplateHistoryControls inline />
+                {mode === "templates" ? (
+                  <>
                     <Button
-                      disabled={connectorRestore.busy}
                       onClick={() => {
                         setTemplateToolsOpen(false);
-                        void connectorRestore.restore(
-                          draft.connector_restore_event_id!,
-                        );
+                        setTemplateListOpen(true);
                       }}
                     >
-                      Restore previous version
+                      Sections
                     </Button>
-                  )}
-                  <Button
-                    onClick={() => {
-                      setTemplateToolsOpen(false);
-                      setPreviewOpen(true);
-                    }}
-                  >
-                    Preview
-                  </Button>
-                  <Button
-                    variant="primary"
-                    disabled={!draft?.active}
-                    onClick={async () => {
-                      if (await saveTemplate())
-                        location.assign(
-                          `/proposals?new=1&template=${draft!.id}`,
-                        );
-                    }}
-                  >
-                    New proposal from this
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    onClick={() => void deleteSaved()}
-                    disabled={readOnly}
-                  >
-                    Delete
-                  </Button>
-                  <Button
-                    onClick={() => void duplicateSaved()}
-                    disabled={readOnly}
-                  >
-                    Duplicate
-                  </Button>
-                </>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        {panelBody}
-      </ToolsPanel>
+                    {draft?.starter_key ? (
+                      <div
+                        role="menu"
+                        className="starter-actions-menu"
+                        onClick={() => setTemplateToolsOpen(false)}
+                      >
+                        {starterActions.items}
+                      </div>
+                    ) : (
+                      <label className="check">
+                        <Switch
+                          checked={draft!.active}
+                          onChange={(e) =>
+                            editDraft({ ...draft!, active: e.target.checked })
+                          }
+                        />
+                        Available for new proposals
+                      </label>
+                    )}
+                    {draft?.connector_restore_event_id && (
+                      <Button
+                        disabled={connectorRestore.busy}
+                        onClick={() => {
+                          setTemplateToolsOpen(false);
+                          void connectorRestore.restore(
+                            draft.connector_restore_event_id!,
+                          );
+                        }}
+                      >
+                        Restore previous version
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => {
+                        setTemplateToolsOpen(false);
+                        setPreviewOpen(true);
+                      }}
+                    >
+                      Preview
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={!draft?.active}
+                      onClick={async () => {
+                        if (await saveTemplate())
+                          location.assign(
+                            `/proposals?new=1&template=${draft!.id}`,
+                          );
+                      }}
+                    >
+                      New proposal from this
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      onClick={() => void deleteSaved()}
+                      disabled={readOnly}
+                    >
+                      Delete
+                    </Button>
+                    <Button
+                      onClick={() => void duplicateSaved()}
+                      disabled={readOnly}
+                    >
+                      Duplicate
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : undefined
+          }
+        >
+          {panelBody}
+        </ToolsPanel>
+      </ReadOnlyRegion>
       {inspector && (
         <Sheet title="Edit block" onClose={() => setIndex(null)}>
           {inspector}
