@@ -148,7 +148,7 @@ for (const width of [1440, 1180, 1024, 924])
     ).toHaveCount(0);
     await expect(
       page.locator(
-        ".document-cover :is(.editor-edit-bar,.editor-gutter,.editor-ai-check)",
+        ".document-cover :is(.editor-edit-bar,.editor-gutter,.editor-ai-check,.editor-ai-approve)",
       ),
     ).toHaveCount(0);
   });
@@ -239,11 +239,10 @@ test("gutter insertion, menus, extra commands and AI review use existing actions
 }) => {
   const f = await open(page),
     frame = await select(page, f.blocks[1]);
-  await expect(frame.locator(".editor-ai-check")).toBeVisible();
+  await expect(frame.locator(".editor-ai-approve")).toBeVisible();
   const colors = await frame.evaluate((el) => ({
     line: getComputedStyle(el, "::before").backgroundColor,
-    check: getComputedStyle(el.querySelector(".editor-ai-check")!)
-      .borderTopColor,
+    check: getComputedStyle(el.querySelector(".editor-ai-approve")!).color,
   }));
   expect(colors.line).toBe("rgb(180, 83, 42)");
   expect(colors.check).toBe(colors.line);
@@ -287,16 +286,18 @@ test("gutter insertion, menus, extra commands and AI review use existing actions
     .toBe(2);
   await select(page, f.blocks[1]);
   await frame
-    .getByRole("button", {
-      name: "Mark this AI-written block reviewed",
-      exact: true,
-    })
+    .getByRole("checkbox", { name: "Approve AI text", exact: true })
     .click();
-  const toast = page.getByRole("status").filter({ hasText: "Marked reviewed" });
+  const toast = page
+    .getByRole("status")
+    .filter({ hasText: "AI text approved" });
   await expect(toast).toBeVisible();
-  await expect(frame.locator(".editor-ai-check")).toHaveCount(0);
+  // The approved check fades out.
+  await expect(frame.locator(".editor-ai-approve")).toHaveCount(0);
   await toast.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(frame.locator(".editor-ai-check")).toBeVisible();
+  await expect(
+    frame.locator('.editor-ai-approve[data-state="pending"]'),
+  ).toBeVisible();
   const contract = await select(page, f.blocks[4]);
   await contract
     .getByRole("button", { name: "More block actions", exact: true })
@@ -335,13 +336,16 @@ test("toolbar roving keys and Tab traverse text, bar, above, handle, below and A
     "Add a block above",
     "Drag block 2",
     "Add a block below",
-    "Mark this AI-written block reviewed",
   ]) {
     await page.keyboard.press("Tab");
     await expect(
       frame.getByRole("button", { name, exact: true }),
     ).toBeFocused();
   }
+  await page.keyboard.press("Tab");
+  await expect(
+    frame.getByRole("checkbox", { name: "Approve AI text", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(
     frame.getByRole("button", { name: "Add a block below", exact: true }),
@@ -374,7 +378,7 @@ test("selected chrome, menus and review check never change page starts or PDF pa
   await frame.locator(".tiptap").click();
   await expect(frame.locator(".editor-edit-bar")).toBeVisible();
   await expect(frame.locator(".editor-gutter")).toBeVisible();
-  await expect(frame.locator(".editor-ai-check")).toBeVisible();
+  await expect(frame.locator(".editor-ai-approve")).toBeVisible();
   for (const name of ["More block actions", "Text style"]) {
     await frame.getByRole("button", { name, exact: true }).click();
     await page.evaluate(

@@ -2023,6 +2023,14 @@ function QuoteEditorContent({
               : undefined
           }
           reviewPending={sections.find((s) => s.indices.includes(n))?.pending}
+          reviewAnchor={
+            sections
+              .find((s) => s.indices.includes(n))
+              ?.indices.find(
+                (j) =>
+                  p.content[j].ai_review && !p.content[j].ai_review!.reviewed,
+              ) === n
+          }
           reviewed={
             !!sections.find(
               (s) =>

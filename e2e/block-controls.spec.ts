@@ -227,7 +227,7 @@ test("block controls own one block and never move document content on hover, foc
       // Only that bar is exempt; gutter and AI controls must still avoid other text.
       const controls = [
         ...selected.querySelectorAll<HTMLElement>(
-          ":scope > .phone-block-actions button,:scope > .block-insert,:scope > .editor-gutter button,:scope > .editor-ai-check",
+          ":scope > .phone-block-actions button,:scope > .block-insert,:scope > .editor-gutter button,:scope > .editor-ai-check,:scope > .editor-ai-approve",
         ),
         ...selected.parentElement!.querySelectorAll<HTMLElement>(
           ":scope > .drag-handle,:scope > .block-frame > .editor-gutter > .drag-handle",
@@ -806,10 +806,7 @@ test("block controls own one block and never move document content on hover, foc
   await ai.focus();
   const before = await positions(page);
   await ai
-    .getByRole("button", {
-      name: /^(Mark reviewed|Mark this AI-written block reviewed)$/,
-      exact: true,
-    })
+    .getByRole("checkbox", { name: "Approve AI text", exact: true })
     .click();
   await expect(page.locator('.block-frame[data-ai="true"]')).toHaveCount(0);
   await unchanged(before);
