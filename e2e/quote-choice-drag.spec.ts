@@ -456,7 +456,7 @@ test("named groups and conditional visibility render in the editor, client previ
       .getByText("Hosting + Care Options | Shows when Own It Now is chosen", {
         exact: true,
       }),
-  ).toBeAttached();
+  ).toHaveCount(0);
   const care = panel.locator(".editor-choice-group").last();
   await care.getByText("Choice group settings", { exact: true }).click();
   await expect(

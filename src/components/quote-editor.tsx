@@ -18,7 +18,6 @@ import {
 } from "../lib/oiot";
 import {
   applyQuoteVisibility,
-  conditionalGroupNotes,
   printedChoiceGroupLabel,
 } from "../lib/quote-options";
 import { useTermsJump } from "./use-terms-jump";
@@ -1082,7 +1081,6 @@ function QuoteEditorContent({
     </div>
   );
   const shown = visibleQuote(items);
-  const groupNotes = conditionalGroupNotes(items);
   function reorderDocumentQuote(nextVisible: QuoteItem[]) {
     const ids = new Set(nextVisible.map((item) => item.id));
     let index = 0;
@@ -2199,28 +2197,6 @@ function QuoteEditorContent({
             />
           ) : b.type === "pricing_table" ? (
             <div className="editor-investment">
-              <h2>Your investment</h2>
-              <p>Optional items are your choice. Totals update as you go.</p>
-              {groupNotes
-                .filter(
-                  (note) =>
-                    quoteLayout(
-                      resolveStyles(
-                        p.workspace_settings,
-                        p.template_style_overrides,
-                        p.style_overrides,
-                      ),
-                    ) === "table" || !units.includes(note.id),
-                )
-                .map((note) => (
-                  <p
-                    key={note.id}
-                    className="quote-condition-note"
-                    data-editor-chrome
-                  >
-                    {note.label} | {note.text}
-                  </p>
-                ))}
               <div className="flow-quote document-quote">
                 {quoteLayout(
                   resolveStyles(
@@ -2288,18 +2264,6 @@ function QuoteEditorContent({
                             >
                               {printedChoiceGroupLabel(unitItems(id)[0])}
                             </h3>
-                            {groupNotes.find((note) => note.id === id)
-                              ?.text && (
-                              <p
-                                className="quote-condition-note"
-                                data-editor-chrome
-                              >
-                                {
-                                  groupNotes.find((note) => note.id === id)!
-                                    .text
-                                }
-                              </p>
-                            )}
                             <Reorder
                               ids={unitItems(id).map((i) => i.id)}
                               onMove={(from, to) => {

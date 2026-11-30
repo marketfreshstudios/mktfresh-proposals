@@ -401,7 +401,7 @@ for (const width of [1440, 1024, 768, 375]) {
     ).toHaveCSS("position", width === 1440 ? "sticky" : "fixed");
     await expect(
       page.getByRole("heading", { name: "Your investment", exact: true }),
-    ).toHaveCount(1);
+    ).toHaveCount(0);
     if (width === 1440 || width === 1024) {
       const block = page.locator('[data-document-block="investment"]');
       await block.hover();

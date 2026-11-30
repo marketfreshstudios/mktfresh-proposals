@@ -92,7 +92,6 @@ import { useEditorPanels } from "./use-editor-panels";
 import { useTemplatePreview } from "./use-template-preview";
 import { authoringPreview } from "../lib/authoring-preview";
 import { variables } from "../lib/presentation";
-import { conditionalGroupNotes } from "../lib/quote-options";
 import { documentQuote } from "../lib/document-quote";
 import { documentSpacing } from "../lib/document-spacing";
 import {
@@ -2857,17 +2856,6 @@ function TemplatesStudioContent({
                                 </h2>
                               ) : b.type === "pricing_table" ? (
                                 <>
-                                  {conditionalGroupNotes(defaults).map(
-                                    (note) => (
-                                      <p
-                                        key={note.id}
-                                        className="quote-condition-note"
-                                        data-editor-chrome
-                                      >
-                                        {note.label} | {note.text}
-                                      </p>
-                                    ),
-                                  )}
                                   <div
                                     dangerouslySetInnerHTML={{
                                       __html: documentQuote(

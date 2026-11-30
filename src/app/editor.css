@@ -10076,10 +10076,6 @@ dialog.foundation-sheet.block-style-sheet {
 .quote-panel .quote-create-group {
   width: 100%;
 }
-.quote-condition-note {
-  color: var(--ink-muted);
-  font: 400 12px/1.35 var(--font-ui);
-}
 
 /* Touch screens have no hover, so controls that a mouse reveals on hover stay
    visible. Revealing them on the first tap made iOS hold that tap as a hover

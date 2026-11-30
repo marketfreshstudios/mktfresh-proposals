@@ -1917,10 +1917,6 @@ function FlowingDocument({
               {...blockProps(block, index)}
               id={`section-${index}`}
             >
-              <h2>Your investment</h2>
-              {!frozen && (
-                <p>Optional items are your choice. Totals update as you go.</p>
-              )}
               <div className="flow-quote">
                 <ClientItems
                   proposal={p}
