@@ -708,3 +708,27 @@ it("finds differently cased duplicate emails across customer pages before sendin
     ),
   ).toEqual(["cus_lower", "cus_upper"]);
 });
+
+it("an assistant's client email change reaches the client's unsigned proposals, like a staff edit", async () => {
+  const { repo, draft } = await setup();
+  const ai = {
+    ...clientActor,
+    actor: "ai:Claude",
+    workspace_id: repo.workspaceId,
+  };
+  await aiTool(
+    repo,
+    ai,
+    "update_client",
+    { id: draft.client.id, email: "Owner@Acme.example" },
+    ["proposals:draft"],
+  );
+  const after = (await repo.get(draft.id))!;
+  expect(after.client.email).toBe("owner@acme.example");
+  expect(after.revision).toBe(draft.revision + 1);
+  expect(after.events.at(-1)).toMatchObject({
+    type: "recipient_email_changed",
+    actor: "ai:Claude",
+    metadata: { email: "owner@acme.example" },
+  });
+});

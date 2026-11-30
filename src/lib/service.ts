@@ -462,10 +462,11 @@ export class ProposalService {
   /** Staff contact edits share the normal readiness/publication path, then commit atomically. */
   async updateClient(raw: unknown, actor: Actor) {
     check(
-      actor.actor.startsWith("staff:"),
+      actor.actor.startsWith("staff:") || actor.actor.startsWith("ai:"),
       "Only staff can update proposal contacts",
       403,
     );
+    const assistant = actor.actor.startsWith("ai:");
     return saveClient(this.repo, raw, async (client) => {
       const documents: Proposal[] = [];
       for (const current of await this.repo.list()) {
@@ -474,6 +475,12 @@ export class ProposalService {
           sameClientContact(current.client, client)
         )
           continue;
+        // An assistant may update drafts, never what a client already has.
+        check(
+          !assistant || !current.versions.length,
+          "This client has a sent proposal. Update the contact in Client details so a person reviews the change.",
+          409,
+        );
         const candidate = structuredClone(current);
         if (candidate.versions.length)
           candidate.published_state ??= publicationState(candidate);
