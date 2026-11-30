@@ -2312,14 +2312,22 @@
   color: #3d2800;
   border-bottom: 1px solid #e0a800;
 }
-.editor-notice-lock .editor-button {
-  background: #fffaf0;
-  border-color: #c99700;
-  color: #3d2800;
+/* Owner, 30 Nov: black outlines on the yellow bar. */
+.editor-notice.editor-notice-lock .editor-button.editor-button {
+  /* The staff button rule reads these, so set them rather than the border. */
+  --button-outline: #000;
+  --button-label: #000;
+  --button-wash: rgb(255 255 255 / 0.45);
+  border-color: #000;
+  color: #000;
 }
-[data-theme="dark"] .editor-notice-lock .editor-button {
-  background: transparent;
-  border-color: #b38a1f;
+[data-theme="dark"]
+  .editor-notice.editor-notice-lock
+  .editor-button.editor-button {
+  --button-outline: #ffe7a3;
+  --button-label: #ffe7a3;
+  --button-wash: rgb(255 255 255 / 0.12);
+  border-color: #ffe7a3;
   color: #ffe7a3;
 }
 [data-theme="dark"] .editor-notice-lock {
@@ -3671,8 +3679,14 @@
   .edit-dark-menu .block-action {
     font: 500 13px/18px var(--font-ui);
   }
-  .edit-dark-menu .block-page-action {
-    justify-content: flex-start;
+  .edit-dark-menu.edit-dark-menu .block-page-action {
+    justify-content: flex-start !important;
+    gap: 10px;
+    text-align: left;
+  }
+  .edit-dark-menu.edit-dark-menu .block-page-action > :is(span, svg, i) {
+    margin: 0 !important;
+    flex: none;
   }
 }
 @media (min-width: 700px) {
@@ -5093,8 +5107,14 @@
   .edit-dark-menu .block-action {
     font: 500 13px/18px var(--font-ui);
   }
-  .edit-dark-menu .block-page-action {
-    justify-content: flex-start;
+  .edit-dark-menu.edit-dark-menu .block-page-action {
+    justify-content: flex-start !important;
+    gap: 10px;
+    text-align: left;
+  }
+  .edit-dark-menu.edit-dark-menu .block-page-action > :is(span, svg, i) {
+    margin: 0 !important;
+    flex: none;
   }
 
   .editor-edit-bar[data-dock="keyboard"] .edit-style-control button {
