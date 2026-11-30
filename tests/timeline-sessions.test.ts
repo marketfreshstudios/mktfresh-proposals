@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timelineEvents } from "../src/lib/timeline";
+import { emailEventTypes, timelineEvents } from "../src/lib/timeline";
 import { setup, staff } from "./helpers";
 
 const ev = (
@@ -99,4 +99,10 @@ it("stores the editor session on the edited event", async () => {
   expect(p.events.findLast((e) => e.type === "edited")?.metadata).toMatchObject(
     { editor_session: "s1-aaaaaaaa" },
   );
+});
+
+it("maps each sent email to the record event it belongs to", () => {
+  expect(emailEventTypes("proposal_sent")).toEqual(["sent"]);
+  expect(emailEventTypes("reminder_viewed")).toEqual(["reminder_sent"]);
+  expect(emailEventTypes("staff_signed")).toEqual([]);
 });

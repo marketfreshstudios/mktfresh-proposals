@@ -1,7 +1,7 @@
 "use client";
 import { NewLink, useReadOnly } from "./workspace-plan";
 import { ToastSurface } from "./toast-surface";
-import { timelineEvents } from "../lib/timeline";
+import { timelineEvents, emailEventTypes } from "../lib/timeline";
 import { StaffSectionHeading } from "./staff-section-heading";
 import { StaffPerson } from "./staff-person";
 import { withCount } from "../lib/count-label";
@@ -3466,25 +3466,56 @@ export function RecordV4({
   // Choice toggles are left out (too granular); a reading session replaces
   // the raw "opened" events once engagement is known.
   const sessions = engagement?.sessions ?? [];
+  type TimelineEvent = (typeof p.events)[number];
   type TimelineItem =
-    | { kind: "event"; at: string; e: (typeof p.events)[number] }
-    | { kind: "email"; at: string; log: EmailLog }
+    | { kind: "event"; at: string; e: TimelineEvent }
+    | { kind: "email"; at: string; log: EmailLog; e?: TimelineEvent }
     | { kind: "view"; at: string; s: (typeof sessions)[number] };
+  // Owner, 30 Nov: consolidate whenever we can. "Proposal sent" and the
+  // email it sent are one row: the event's title with the email inside.
+  const shownEvents = timelineEvents(p.events).filter(
+    (e) => !(e.type === "viewed" && sessions.length),
+  );
+  const pairedEvents = new Set<string>();
+  const emailEvent = new Map<string, TimelineEvent>();
+  for (const log of emails) {
+    const types = emailEventTypes(log.snapshot.template_key);
+    if (!types.length) continue;
+    const sentAt = Date.parse(log.sent_at);
+    const match = shownEvents
+      .filter(
+        (e) =>
+          types.includes(e.type) &&
+          !pairedEvents.has(e.id) &&
+          Math.abs(Date.parse(e.created_at) - sentAt) <= 10 * 60_000,
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(Date.parse(a.created_at) - sentAt) -
+          Math.abs(Date.parse(b.created_at) - sentAt),
+      )[0];
+    if (!match) continue;
+    pairedEvents.add(match.id);
+    emailEvent.set(log.id, match);
+  }
   const timelineItems: TimelineItem[] = [
-    ...timelineEvents(p.events)
-      .filter((e) => !(e.type === "viewed" && sessions.length))
+    ...shownEvents
+      .filter((e) => !pairedEvents.has(e.id))
       .map((e) => ({ kind: "event" as const, at: e.created_at, e })),
     ...emails.map((log) => ({
       kind: "email" as const,
-      at: log.sent_at,
+      at: emailEvent.get(log.id)?.created_at ?? log.sent_at,
       log,
+      e: emailEvent.get(log.id),
     })),
     ...sessions.map((s) => ({ kind: "view" as const, at: s.started_at, s })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const latestItem = timelineItems[0];
   const itemTitle = (item: TimelineItem) =>
     item.kind === "email"
-      ? item.log.snapshot.subject
+      ? item.e
+        ? eventTitle(item.e, data)
+        : item.log.snapshot.subject
       : item.kind === "view"
         ? `Viewed by ${FirstName} | ${engagementDuration(item.s.active_ms)}`
         : unpublishedEdit?.id === item.e.id
@@ -3524,9 +3555,15 @@ export function RecordV4({
                   <Mail size={14} />
                 </span>
                 <span>
-                  <strong>{item.log.snapshot.subject}</strong>
+                  <strong>
+                    {item.e
+                      ? eventTitle(item.e, data)
+                      : item.log.snapshot.subject}
+                  </strong>
                   <small className="timeline-entry-meta">
-                    {timestamp(item.at, data)} | To {item.log.snapshot.to}
+                    {timestamp(item.at, data)}
+                    {item.e ? ` | ${person(item.e.actor, data)}` : ""} | To{" "}
+                    {item.log.snapshot.to}
                   </small>
                 </span>
               </summary>
