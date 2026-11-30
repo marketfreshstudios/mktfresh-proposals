@@ -77,3 +77,11 @@ export function timelineEvents<T extends TimelineEvent>(events: T[]): T[] {
   }
   return out;
 }
+
+/** The record event an email belongs to, so the Timeline shows them as one row. */
+export function emailEventTypes(templateKey: string): string[] {
+  if (templateKey === "proposal_sent") return ["sent"];
+  if (templateKey.startsWith("reminder_")) return ["reminder_sent"];
+  if (templateKey === "billing_setup") return ["billing_link_resent"];
+  return [];
+}

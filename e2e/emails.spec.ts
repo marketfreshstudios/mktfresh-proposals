@@ -383,10 +383,12 @@ test("Emails: workspace templates, responsive editor, fixed actions, fields, sel
     sentLog.snapshot,
   );
   await page.goto(`/proposals/${current.id}`);
-  // Sent emails live in the Timeline, each opening its exact copy.
+  // Sent emails live in the Timeline, each opening its exact copy. The send
+  // and its email are one row (owner, 30 Nov).
   await page
     .locator(".timeline-email > summary")
-    .filter({ hasText: "Just for this send" })
+    .filter({ hasText: /Proposal sent|Just for this send/ })
+    .first()
     .click();
   await expect(
     page.locator('iframe[title="Sent email: Just for this send"]'),
