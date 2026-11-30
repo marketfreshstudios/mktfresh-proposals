@@ -5455,15 +5455,14 @@ export function ClientsV4({
         </Banner>
       )}
       <div className="client-record-columns">
+        {/* Owner, 30 Nov: contact details lead; activity is secondary. */}
         <div className="client-record-main">
-          {proposalsSection}
-          {activitySection}
-        </div>
-        <div className="client-record-side">
           {contactCard}
+          {proposalsSection}
           {billingCard}
           {notesCard}
         </div>
+        <div className="client-record-side">{activitySection}</div>
       </div>
       {menu && (
         <Sheet

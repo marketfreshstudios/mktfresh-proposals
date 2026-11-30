@@ -177,15 +177,14 @@ test("client records put contact first on narrow screens and keep billing histor
         ".client-activity",
       ].map((selector) => page.locator(selector).boundingBox()),
     );
-    expect(proposals!.y).toBeLessThan(activity!.y);
     expect(contact!.y).toBeLessThan(billing!.y);
     expect(billing!.y).toBeLessThan(notes!.y);
-    if (width === 1440) expect(proposals!.x).toBeLessThan(contact!.x);
-    else {
-      expect(contact!.y).toBeLessThan(proposals!.y);
-      expect(proposals!.y).toBeLessThan(billing!.y);
-      expect(notes!.y).toBeLessThan(activity!.y);
-    }
+    // Owner, 30 Nov: contact details first, then proposals, billing and
+    // notes; activity is secondary (right column on desktop, last on phone).
+    expect(contact!.y).toBeLessThan(proposals!.y);
+    expect(proposals!.y).toBeLessThan(billing!.y);
+    if (width === 1440) expect(contact!.x).toBeLessThan(activity!.x);
+    else expect(notes!.y).toBeLessThan(activity!.y);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
