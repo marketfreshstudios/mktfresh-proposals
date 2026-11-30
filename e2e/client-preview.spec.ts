@@ -152,7 +152,12 @@ test("draft client preview has live local totals, branded steps and no client wr
       }
     }
   }
-  expect(requests.filter((r) => !r.startsWith("GET "))).toEqual([]);
+  // Only the editing lock (presence, not the document) may be written.
+  expect(
+    requests.filter(
+      (r) => !r.startsWith("GET ") && !r.includes("/api/editor-lock/"),
+    ),
+  ).toEqual([]);
   expect(requests.filter((r) => r.includes("/api/public/"))).toEqual([]);
   expect(JSON.stringify(await repo.get(draft.id))).toBe(original);
 });
