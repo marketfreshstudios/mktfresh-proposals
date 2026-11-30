@@ -101,6 +101,23 @@ export function paginateBrowser(
     clone.querySelectorAll(".document-section").forEach((el) => el.remove());
     clone.append(holder);
   }
+  // Contract clauses are nested sortables. They must not inherit the whole
+  // contract's space before; print separates clauses with the body-to-heading
+  // gap (a clause heading prints as h3 after the previous clause's text).
+  clone
+    .querySelectorAll<HTMLElement>(".block-sortable .block-sortable")
+    .forEach((el) => {
+      if (
+        !el.querySelector(
+          '[data-block-id^="clause-"],[data-block-id^="template-clause-"]',
+        )
+      )
+        return;
+      el.style.setProperty(
+        "--block-space-before",
+        `${Math.max(styles.body.space_below, styles.heading2.space_above)}px`,
+      );
+    });
   clone
     .querySelectorAll<HTMLElement>(":scope > div")
     .forEach((el) => el.style.setProperty("display", "block", "important"));
