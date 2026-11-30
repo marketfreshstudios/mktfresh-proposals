@@ -545,6 +545,31 @@ export function paginatePrintDocument(
       return Array.from(el.children).flatMap((child) =>
         flatten(child as HTMLElement),
       );
+    // A long list may break between items. Each item keeps its own list
+    // wrapper (bullets, numbering) and the normal gap between items.
+    if (el.matches("ul,ol") && el.children.length > 1) {
+      const items = Array.from(el.children) as HTMLElement[],
+        first = el.matches("ol") ? (el as HTMLOListElement).start || 1 : 1,
+        // The normal gap between items, read while they are still together.
+        gaps = items.map((item) =>
+          item.isConnected ? getComputedStyle(item).marginTop : "",
+        );
+      return items.map((item, i) => {
+        if (i > 0 && gaps[i]) item.style.marginTop = gaps[i];
+        const part = el.cloneNode(false) as HTMLElement;
+        if (part.matches("ol")) part.setAttribute("start", String(first + i));
+        if (i > 0) {
+          part.style.setProperty("--flow-before", "0");
+          part.style.marginTop = "0";
+        }
+        if (i < items.length - 1) {
+          part.style.setProperty("--flow-after", "0");
+          part.style.marginBottom = "0";
+        }
+        part.append(item);
+        return part;
+      });
+    }
     return [el];
   }
   for (const source of sources) {
