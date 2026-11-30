@@ -636,13 +636,11 @@ for (const width of [1440, 768, 375]) {
           const billing = await page
             .getByRole("heading", { name: "Billing" })
             .boundingBox();
-          expect(proposals!.y).toBeLessThan(activity!.y);
-          expect(contact!.y).toBeLessThan(billing!.y);
-          if (width === 1440) expect(contact!.x).toBeGreaterThan(proposals!.x);
-          else {
-            expect(contact!.y).toBeLessThan(proposals!.y);
-            expect(billing!.y).toBeLessThan(activity!.y);
-          }
+          // Owner, 30 Nov: contact details lead; activity is secondary.
+          expect(contact!.y).toBeLessThan(proposals!.y);
+          expect(proposals!.y).toBeLessThan(billing!.y);
+          if (width === 1440) expect(activity!.x).toBeGreaterThan(contact!.x);
+          else expect(billing!.y).toBeLessThan(activity!.y);
         }
         if (selector === ".proposal-directory" && width < 1100) {
           await expect(
