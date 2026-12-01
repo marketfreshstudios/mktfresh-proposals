@@ -3361,6 +3361,7 @@ function QuoteEditorContent({
             tab={tab as EditorTab}
             open={toolsOpen}
             mode={panels.phone ? "sheet" : panels.mode}
+            resize={panels.toolsResize}
             keepPhoneDock
             onTab={openTools}
             onToggle={toggleRight}
