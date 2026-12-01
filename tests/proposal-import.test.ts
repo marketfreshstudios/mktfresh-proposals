@@ -7,7 +7,10 @@ import { sha256 } from "../src/lib/content";
 import { MemoryRepository } from "../src/lib/repository";
 import { LocalStorage } from "../src/lib/storage";
 import type { Client } from "../src/lib/model";
+import { setup } from "./helpers";
+import { seedIds } from "../seed/marketfresh";
 import {
+  pdfMarkdown,
   guessFromPdf,
   importProposalRow,
   importUploadTarget,
@@ -176,4 +179,86 @@ it("ignores the agency's own emails when guessing the client", () => {
   );
   expect(guess.email).toBe("lee@client.test");
   expect(guess.outcome).toBe("unknown");
+});
+
+it("turns a PDF's text into an editable draft on a template", async () => {
+  const { repo, service } = await setup();
+  const storage = new LocalStorage(
+    join(await mkdtemp(join(tmpdir(), "yw-import-")), "store"),
+  );
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica),
+    bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const page = doc.addPage();
+  let y = 760;
+  const line = (text: string, size = 11, f = font, gap = 16) => {
+    page.drawText(text, { x: 40, y, size, font: f });
+    y -= gap;
+  };
+  line("Website Refresh for Harbor Dental", 24, bold, 40);
+  line("Overview", 16, bold, 26);
+  line("We'll rebuild the site so new patients can book online. The current");
+  line("site is slow on phones and *hard* to update.", 11, font, 28);
+  line("What's included", 16, bold, 26);
+  line("• New homepage and 6 service pages");
+  line("• Online booking with {{reminders}}", 11, font, 28);
+  line("Timeline", 16, bold, 26);
+  line("Launch in 6 weeks.");
+  const bytes = new Uint8Array(await doc.save());
+  const markdown = await pdfMarkdown(bytes);
+  expect(markdown).toBe(
+    [
+      "# Website Refresh for Harbor Dental",
+      "## Overview",
+      "We'll rebuild the site so new patients can book online. The current site is slow on phones and \\*hard\\* to update.",
+      "## What's included",
+      "- New homepage and 6 service pages\n- Online booking with { {reminders} }",
+      "## Timeline",
+      "Launch in 6 weeks.",
+    ].join("\n\n"),
+  );
+  const hash = sha256(bytes);
+  await storeImportPdf(repo, storage, hash, bytes);
+  const result = await importProposalRow(
+    repo,
+    storage,
+    owner,
+    {
+      title: "Website Refresh",
+      company: "Harbor Dental",
+      first_name: "Amy",
+      last_name: "Harbor",
+      email: "amy@harbor.test",
+      outcome: "unknown",
+      pdf: { sha256: hash, name: "Website Refresh.pdf" },
+      as: "draft",
+      template_id: seedIds.template,
+    },
+    service,
+  );
+  expect(result.status).toBe("drafted");
+  const p = (await repo.get(result.proposal_id))!;
+  expect(p.status).toBe("draft");
+  expect(p.source).toBe("native");
+  expect(p.client.email).toBe("amy@harbor.test");
+  const types = p.content.map((b) => b.type);
+  expect(types).toContain("pricing_table");
+  expect(types).toContain("signature_block");
+  expect(JSON.stringify(p.content)).toContain("book online");
+  await expect(
+    importProposalRow(
+      repo,
+      storage,
+      owner,
+      {
+        title: "X",
+        company: "Y",
+        email: "y@y.test",
+        outcome: "unknown",
+        as: "draft",
+        template_id: seedIds.template,
+      },
+      service,
+    ),
+  ).rejects.toThrow("needs a PDF");
 });

@@ -8,13 +8,19 @@ const buildId = buildIdentity(
 const config: NextConfig = {
   generateBuildId: async () => buildId,
   env: { NEXT_PUBLIC_YESWELL_BUILD_ID: buildId },
-  serverExternalPackages: ["playwright-core", "@sparticuz/chromium"],
+  serverExternalPackages: [
+    "playwright-core",
+    "@sparticuz/chromium",
+    // Imports read PDF text on the server; its worker loads at runtime.
+    "pdfjs-dist",
+  ],
   outputFileTracingIncludes: {
     "/api/**": [
       "./public/fonts/*.woff2",
       // External packages contain runtime-loaded files that static tracing misses.
       "./node_modules/playwright-core/**/*",
       "./node_modules/@sparticuz/chromium/**/*",
+      "./node_modules/pdfjs-dist/legacy/build/*.mjs",
     ],
   },
   async headers() {

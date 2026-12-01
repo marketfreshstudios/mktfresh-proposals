@@ -2706,7 +2706,13 @@ async function handleRoute(
         return json(previewImportCsv(await body(req)));
       if (method === "POST" && path[1] === "rows")
         return json(
-          await importProposalRow(rt.repo, rt.storage, user, await body(req)),
+          await importProposalRow(
+            rt.repo,
+            rt.storage,
+            user,
+            await body(req),
+            rt.service,
+          ),
         );
     }
     if (path[0] === "proposals") {
