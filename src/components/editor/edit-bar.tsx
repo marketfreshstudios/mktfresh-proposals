@@ -46,6 +46,7 @@ export function EditBar(
     | {
         variant: "cover" | "email" | "selection";
         selectMode?: boolean;
+        label?: string;
         children: ReactNode;
         frame: RefObject<HTMLElement | null>;
       }
@@ -84,6 +85,7 @@ function CoverEditBar({
   frame,
   variant,
   selectMode,
+  label,
 }: Extract<
   Parameters<typeof EditBar>[0],
   { variant: "cover" | "email" | "selection" }
@@ -116,11 +118,12 @@ function CoverEditBar({
       data-select-mode={selectMode}
       role="toolbar"
       aria-label={
-        variant === "selection"
+        label ??
+        (variant === "selection"
           ? "Selected blocks"
           : variant === "email"
             ? "Email body formatting"
-            : "Cover text formatting"
+            : "Cover text formatting")
       }
       onMouseDown={(e) => {
         if ((e.target as Element).closest("button")) e.preventDefault();

@@ -737,11 +737,3 @@
   display: block;
   margin: 0 0 20px;
 }
-.email-title-sizes {
-  display: inline-flex;
-  gap: 2px;
-}
-.email-title-sizes button {
-  min-width: 32px;
-  font: 600 13px/1 var(--font-ui);
-}

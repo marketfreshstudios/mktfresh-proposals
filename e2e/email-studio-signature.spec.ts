@@ -160,38 +160,46 @@ test("the email title can be edited, styled, removed and added back", async ({
     "Proposal title",
   );
   await title.click();
-  const bar = page.locator(".edit-bar, [data-edit-bar]").filter({
-    has: page.getByRole("button", { name: "Remove title" }),
-  });
-  await page.getByRole("button", { name: "Medium title", exact: true }).click();
+  const bar = page.getByRole("toolbar", { name: "Email title formatting" });
+  // The same formatting as the body: font size, bold, italic, link, field.
+  for (const name of ["Size Default", "Bold", "Italic", "Link", "Insert field"])
+    await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Bulleted list" })).toHaveCount(
+    0,
+  );
   const h1 = canvas.locator("h1.email-title");
-  await expect(h1).toHaveCSS("font-size", "28px");
-  await page.getByRole("button", { name: "Center title", exact: true }).click();
-  await expect(h1).toHaveCSS("text-align", "center");
-  await page.getByRole("button", { name: "Bold title", exact: true }).click();
-  await expect(h1).toHaveCSS("font-weight", "400");
+  await page.keyboard.press("ControlOrMeta+a");
+  await bar.getByRole("button", { name: "Size Default", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "24 px" }).click();
+  await expect(title.locator('[data-inline-size="24"]')).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+a");
+  await bar.getByRole("button", { name: "Bold", exact: true }).click();
+  await expect(title.locator("strong")).toHaveCount(0);
+  for (const align of ["center", "right"] as const) {
+    await bar
+      .getByRole("button", { name: `Align ${align}`, exact: true })
+      .click();
+    await expect(h1).toHaveCSS("text-align", align);
+  }
   if (capture) {
     mkdirSync(shots, { recursive: true });
     await page.screenshot({ path: `${shots}/title-styled-1440.png` });
   }
-  await title.fill("Plan for {{client.company}}");
-  await expect(title.locator('[data-field="client.company"]')).toHaveCount(1);
-  await page.getByRole("button", { name: "Remove title", exact: true }).click();
+  await expect(page.locator(".email-title-edit")).toBeVisible();
+  await bar.getByRole("button", { name: "Remove title", exact: true }).click();
   await expect(h1).toHaveCount(0);
   const add = canvas.getByRole("button", { name: "Add title", exact: true });
   await expect(add).toBeVisible();
   if (capture)
     await page.screenshot({ path: `${shots}/title-removed-1440.png` });
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => saves.at(-1)?.title).toBe("");
+  await expect
+    .poll(() => JSON.stringify(saves.at(-1)?.title))
+    .toContain('"content":[]');
   await add.click();
   await expect(title.locator('[data-field="proposal.title"]')).toHaveCount(1);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
-    .poll(() => saves.at(-1))
-    .toMatchObject({
-      title: "{{proposal.title}}",
-      title_style: { size: "medium", align: "center", bold: false },
-    });
-  void bar;
+    .poll(() => saves.at(-1)?.title_style)
+    .toEqual({ align: "right" });
 });

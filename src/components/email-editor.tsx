@@ -1,6 +1,8 @@
 "use client";
 import { chromeIcons } from "./staff-icons";
-import { AlignCenter, AlignLeft, Bold, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
+import { EditorIcon } from "./editor/editor-icon";
+import { FontSizePicker } from "./inline-font-size";
 import { Select } from "./form-controls";
 import { useReloadGuard } from "./reload-safety";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -41,7 +43,12 @@ import {
   emailAttachments,
   emailIsDefault,
 } from "../lib/email-editor";
-import { definition } from "../lib/email-template-content";
+import {
+  definition,
+  normalizeTitle,
+  titleDoc,
+  titleText,
+} from "../lib/email-template-content";
 
 const definitionTitle = (key: string) => definition(key).title;
 import { emailWhen, studioDate } from "../lib/studio-v3";
@@ -55,14 +62,16 @@ const draftOf = (
   t: Pick<EmailTemplate, "subject" | "body" | "button_label"> &
     Partial<Pick<EmailTemplate, "title" | "title_style">>,
 ): Draft => {
-  const style = t.title_style ?? defaultTitleStyle;
+  const style = normalizeTitle(
+    "",
+    t.title_style ?? defaultTitleStyle,
+  ).title_style;
   return {
     subject: t.subject,
     body: t.body,
     button_label: t.button_label,
-    title: t.title ?? "",
-    // Fixed key order: drafts are compared as JSON.
-    title_style: { size: style.size, align: style.align, bold: style.bold },
+    title: normalizeTitle(t.title ?? "", style).title,
+    title_style: { align: style.align },
   };
 };
 const equal = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
@@ -117,6 +126,7 @@ function InlineEmailEditor({
     [open, setOpen] = useState(true),
     [device, setDevice] = useState<"docked" | "drawer" | "sheet">("docked"),
     [editor, setEditor] = useState<Editor | null>(null),
+    [titleEditor, setTitleEditor] = useState<Editor | null>(null),
     [more, setMore] = useState<HTMLElement | null>(null),
     [undoReset, setUndoReset] = useState<Draft | null>(null);
   const scope = useBlockToolbar(),
@@ -129,6 +139,7 @@ function InlineEmailEditor({
       editableEmail(template) &&
       (!template.key.startsWith("team_") || data.user.staff_role === "owner"),
     titleEditable = editable && editableTitle(template),
+    hasTitle = !!titleText(form.title).trim(),
     tabs = editable
       ? ["Fields", "Details", "Plain text"]
       : ["Details", "Plain text"],
@@ -620,34 +631,27 @@ function InlineEmailEditor({
                         {emailFields["proposal.title"]}
                       </span>
                     )
-                  ) : form.title ? (
+                  ) : hasTitle ? (
                     <div onFocusCapture={() => selection.select("email-title")}>
                       <FieldEditor
                         label="Email title"
-                        plainText
-                        value={plainBody(form.title)}
+                        singleLine
+                        allowLinks
+                        formattingMode="email"
+                        value={form.title}
                         map={values}
                         pickerMap={pickerMap}
                         fieldLabels={emailFields}
                         showNames={!valuesOn}
-                        maxLength={200}
-                        onChange={(body) =>
-                          edit({
-                            title: blockText({
-                              type: "paragraph",
-                              content: body,
-                            }).replace(/\s*[\r\n]+\s*/g, " "),
-                          })
-                        }
+                        onEditor={setTitleEditor}
+                        onChange={(title) => edit({ title })}
                       />
                     </div>
                   ) : (
                     <Button
                       className="email-title-add"
                       onClick={() =>
-                        edit({
-                          title: definitionTitle(template.key),
-                        })
+                        edit({ title: definitionTitle(template.key) })
                       }
                     >
                       <Plus size={16} aria-hidden="true" />
@@ -683,76 +687,40 @@ function InlineEmailEditor({
       >
         {panel}
       </ToolsPanel>
-      {titleEditable && form.title && selection.selected === "email-title" && (
-        <EditBar variant="email" frame={titleFrame}>
-          <span
-            className="email-title-sizes"
-            role="group"
-            aria-label="Title size"
-          >
-            {(["small", "medium", "large"] as const).map((size) => (
-              <button
-                key={size}
-                type="button"
-                aria-pressed={form.title_style.size === size}
-                aria-label={`${size[0].toUpperCase()}${size.slice(1)} title`}
-                title={`${size[0].toUpperCase()}${size.slice(1)}`}
-                onClick={() =>
-                  edit({ title_style: { ...form.title_style, size } })
-                }
-              >
-                {size === "small" ? "S" : size === "medium" ? "M" : "L"}
-              </button>
-            ))}
-          </span>
-          <button
-            type="button"
-            aria-label="Bold title"
-            title="Bold"
-            aria-pressed={form.title_style.bold}
-            onClick={() =>
-              edit({
-                title_style: {
-                  ...form.title_style,
-                  bold: !form.title_style.bold,
-                },
-              })
-            }
-          >
-            <Bold size={18} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Align title left"
-            title="Align left"
-            aria-pressed={form.title_style.align === "left"}
-            onClick={() =>
-              edit({ title_style: { ...form.title_style, align: "left" } })
-            }
-          >
-            <AlignLeft size={18} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Center title"
-            title="Center"
-            aria-pressed={form.title_style.align === "center"}
-            onClick={() =>
-              edit({ title_style: { ...form.title_style, align: "center" } })
-            }
-          >
-            <AlignCenter size={18} aria-hidden="true" />
-          </button>
+      {titleEditable && hasTitle && selection.selected === "email-title" && (
+        <EditBar
+          variant="email"
+          frame={titleFrame}
+          label="Email title formatting"
+        >
+          <FontSizePicker editor={titleEditor} />
+          <span className="edit-divider" />
+          <span className="edit-format-target" ref={scope?.setTarget} />
+          {(["left", "center", "right"] as const).map((align) => (
+            <button
+              key={align}
+              type="button"
+              aria-label={`Align ${align}`}
+              title={`Align ${align}`}
+              aria-pressed={form.title_style.align === align}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => edit({ title_style: { align } })}
+            >
+              <EditorIcon name={`align-${align}`} />
+            </button>
+          ))}
+          <span className="edit-divider" />
           <button
             type="button"
             aria-label="Remove title"
             title="Remove title"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               selection.clear();
-              edit({ title: "" });
+              edit({ title: titleDoc("") });
             }}
           >
-            <Trash2 size={18} aria-hidden="true" />
+            <EditorIcon name="trash" />
           </button>
         </EditBar>
       )}

@@ -5,73 +5,97 @@ import {
   renderTemplate,
   saveEmailTemplate,
   validateTemplate,
+  titleDoc,
 } from "../src/lib/email-templates";
 import { emailIsDefault } from "../src/lib/email-editor";
+import type { RichText } from "../src/lib/model";
 
-it("client emails render their saved heading and style, and can drop the heading", async () => {
+const heading = (content: RichText[]): RichText => ({
+  type: "doc",
+  content: [{ type: "paragraph", content }],
+});
+
+it("client emails render a formatted heading with alignment, and can drop it", async () => {
   const { repo, draft } = await setup();
   let t = (await emailTemplates(repo)).find((t) => t.key === "proposal_sent")!;
-  expect(t.title).toBe("{{proposal.title}}");
+  expect(t.title).toEqual(titleDoc("{{proposal.title}}"));
   let html = renderTemplate(t, draft).html;
-  expect(html).toContain(`>${draft.title}</h1>`);
-  expect(html).toContain("font-size:34px");
+  expect(html).toContain(`><strong>${draft.title}</strong></h1>`);
   t = await saveEmailTemplate(repo, staff, "proposal_sent", {
     subject: t.subject,
     body: t.body,
     button_label: t.button_label,
-    title: "Plan for {{client.company}}",
-    title_style: { size: "small", align: "center", bold: false },
+    title: heading([
+      { type: "text", text: "Plan for " },
+      {
+        type: "text",
+        text: "{{client.company}}",
+        marks: [{ type: "italic" }, { type: "fontSize", attrs: { size: 24 } }],
+      },
+    ]),
+    title_style: { align: "right" },
   });
   expect(emailIsDefault(t)).toBe(false);
   html = renderTemplate(t, draft).html;
-  expect(html).toContain(`>Plan for Acme &amp; Sons</h1>`);
-  expect(html).toMatch(
-    /font-size:22px;line-height:28px;font-weight:400;text-align:center/,
+  expect(html).toContain("text-align:right");
+  expect(html).toContain("font-weight:400");
+  // Plain px sizes: email clients don't support min() or var().
+  expect(html).toContain(
+    'Plan for <span data-inline-size="24" style="font-size:24px;line-height:normal"><em>Acme &amp; Sons</em></span></h1>',
   );
-  expect(html).toContain("email-title-small");
   t = await saveEmailTemplate(repo, staff, "proposal_sent", {
     subject: t.subject,
     body: t.body,
     button_label: t.button_label,
-    title: "",
+    title: titleDoc(""),
   });
-  const rendered = renderTemplate(t, draft);
-  expect(rendered.html).not.toContain("<h1");
-  expect(rendered.text).not.toContain(draft.title + "\n");
-  // Reset brings the default heading back.
+  expect(renderTemplate(t, draft).html).not.toContain("<h1");
   t = await saveEmailTemplate(repo, staff, "proposal_sent", {}, true);
-  expect(t.title).toBe("{{proposal.title}}");
+  expect(t.title).toEqual(titleDoc("{{proposal.title}}"));
   expect(emailIsDefault(t)).toBe(true);
 });
 
-it("rejects multi-line titles, unknown fields and fields a question reply can't use", () => {
+it("headings are one line, with known fields only, and limited fields in question replies", () => {
   const base = {
     subject: "Hi",
     body: { type: "doc", content: [] },
     button_label: "Go",
   };
-  expect(() => validateTemplate({ ...base, title: "a\nb" })).toThrow(
-    "one line",
-  );
-  expect(() => validateTemplate({ ...base, title: "{{client.nope}}" })).toThrow(
-    "Unknown email field",
-  );
+  expect(() =>
+    validateTemplate({
+      ...base,
+      title: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "a" }] },
+          { type: "paragraph", content: [{ type: "text", text: "b" }] },
+        ],
+      },
+    }),
+  ).toThrow("one line");
+  expect(() =>
+    validateTemplate({ ...base, title: titleDoc("{{client.nope}}") }),
+  ).toThrow("Unknown email field");
   expect(() =>
     validateTemplate(
-      { ...base, title: "{{client.first_name}}" },
+      { ...base, title: titleDoc("{{client.first_name}}") },
       "question_reply",
     ),
   ).toThrow("Question replies");
 });
 
-it("templates saved before editable headings keep the default heading", async () => {
-  const { repo } = await setup();
+it("headings saved as text with size and bold become formatting", async () => {
+  const { repo, draft } = await setup();
   const t = (await emailTemplates(repo)).find(
     (t) => t.key === "proposal_sent",
   )!;
-  const { title: _t, title_style: _s, ...old } = t;
   await repo.saveEmailTemplate(
-    { ...old, id: crypto.randomUUID() } as any,
+    {
+      ...t,
+      title: "Hello {{client.company}}",
+      title_style: { size: "medium", align: "center", bold: false },
+      id: crypto.randomUUID(),
+    } as any,
     {
       id: crypto.randomUUID(),
       type: "email_template_saved",
@@ -85,10 +109,11 @@ it("templates saved before editable headings keep the default heading", async ()
   const loaded = (await emailTemplates(repo)).find(
     (t) => t.key === "proposal_sent",
   )!;
-  expect(loaded.title).toBe("{{proposal.title}}");
-  expect(loaded.title_style).toEqual({
-    size: "large",
-    align: "left",
-    bold: true,
-  });
+  expect(loaded.title_style).toEqual({ align: "center" });
+  expect(loaded.title).toEqual(
+    titleDoc("Hello {{client.company}}", [
+      { type: "fontSize", attrs: { size: 28 } },
+    ]),
+  );
+  expect(renderTemplate(loaded, draft).html).toContain("text-align:center");
 });

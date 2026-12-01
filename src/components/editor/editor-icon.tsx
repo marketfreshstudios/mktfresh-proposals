@@ -1,4 +1,7 @@
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   Copy,
   Link2,
   List,
@@ -16,6 +19,9 @@ const icons = {
   link: Link2,
   duplicate: Copy,
   trash: Trash2,
+  "align-left": AlignLeft,
+  "align-center": AlignCenter,
+  "align-right": AlignRight,
 };
 
 export function EditorIcon({

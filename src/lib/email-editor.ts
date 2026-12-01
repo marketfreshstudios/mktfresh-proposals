@@ -2,6 +2,7 @@ import type { RichText } from "./model";
 import {
   emailFields,
   definition,
+  normalizeTitle,
   type EmailTemplate,
 } from "./email-template-content";
 /** Picker policy only. Existing saved content and send-time validation stay unchanged. */
@@ -67,10 +68,12 @@ export function emailIsDefault(
   return (
     t.subject === d.subject &&
     t.button_label === d.button_label &&
-    (t.title ?? d.title) === d.title &&
-    (["size", "align", "bold"] as const).every(
-      (k) => (t.title_style ?? d.title_style)[k] === d.title_style[k],
-    ) &&
+    bodyKey(
+      t.title === undefined
+        ? d.title
+        : normalizeTitle(t.title, t.title_style).title,
+    ) === bodyKey(d.title) &&
+    (t.title_style?.align ?? "left") === d.title_style.align &&
     bodyKey(t.body) === bodyKey(d.body)
   );
 }
