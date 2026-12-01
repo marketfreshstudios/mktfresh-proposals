@@ -45,7 +45,7 @@ jobs:
       # Match Vercel's packaged Linux Chromium, including both sealing stages.
       - run: VERCEL=1 npm run verify:pdf-jobs
   e2e:
-    name: Browser tests (${{ matrix.shard }}/10)
+    name: Browser tests (${{ matrix.shard }}/18)
     # Every PR runs them. After a merge, main runs them too, unless the merge
     # commit says [skip main browser tests] (for merges already proven safe).
     if: >-
@@ -56,7 +56,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        # 18 shards + the check job stays under the 20 concurrent-job limit.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,7 +77,7 @@ jobs:
         run: npx playwright install-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       # Each shard starts its own app and its own temporary database.
-      - run: npx playwright test --shard=${{ matrix.shard }}/10
+      - run: npx playwright test --shard=${{ matrix.shard }}/18
       - uses: actions/upload-artifact@v4
         if: always()
         with:
