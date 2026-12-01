@@ -550,7 +550,7 @@ function StaffAppContent({
       );
       content =
         data.user.staff_role === "owner" ? (
-          <ProposalImport />
+          <ProposalImport templates={data.templates.filter((t) => t.active)} />
         ) : (
           <Empty title="Only workspace owners can import proposals" />
         );

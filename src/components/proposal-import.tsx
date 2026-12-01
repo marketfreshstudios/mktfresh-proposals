@@ -10,6 +10,8 @@ type Outcome = "signed" | "declined" | "not_signed" | "unknown";
 type Row = {
   key: string;
   include: boolean;
+  /** archive: a past proposal kept as its PDF. draft: editable, to send. */
+  as: "archive" | "draft";
   title: string;
   company: string;
   first_name: string;
@@ -25,6 +27,7 @@ type Row = {
     | { kind: "ready" }
     | { kind: "duplicate"; id: string }
     | { kind: "imported"; id: string }
+    | { kind: "drafted"; id: string }
     | { kind: "error"; message: string };
 };
 type Pending = {
@@ -95,27 +98,35 @@ async function hashFile(file: File) {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
-const ready = (r: Row) =>
+const ready = (r: Row, template: string) =>
   r.include &&
+  (r.as === "archive" || (!!r.pdf && !!template)) &&
   r.state.kind === "ready" &&
   !!r.title.trim() &&
   !!r.company.trim() &&
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email.trim());
-function problem(r: Row) {
+function problem(r: Row, template: string) {
   if (r.state.kind === "duplicate") return "Already imported";
   if (r.state.kind === "imported") return "Imported";
+  if (r.state.kind === "drafted") return "Draft created";
   if (r.state.kind === "error") return r.state.message;
   if (!r.title.trim()) return "Add a title";
   if (!r.company.trim()) return "Add a company";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email.trim()))
     return "Add the client's email";
+  if (r.as === "draft" && !r.pdf) return "A new draft needs a PDF";
+  if (r.as === "draft" && !template) return "Choose a template for new drafts";
   return "";
 }
 
 const importLabel = (n: number) =>
   n === 1 ? "Import 1 proposal" : `Import ${n} proposals`;
 
-export function ProposalImport() {
+export function ProposalImport({
+  templates,
+}: {
+  templates: { id: string; name: string }[];
+}) {
   const [rows, setRows] = useState<Row[]>([]),
     [pending, setPending] = useState<Pending[]>([]),
     [csv, setCsv] = useState<CsvPreview | null>(null),
@@ -123,10 +134,15 @@ export function ProposalImport() {
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(""),
     [busyLabel, setBusyLabel] = useState(""),
-    [done, setDone] = useState<{ imported: number; skipped: number } | null>(
-      null,
-    ),
+    [done, setDone] = useState<{
+      imported: number;
+      drafted: number;
+      skipped: number;
+    } | null>(null),
     input = useRef<HTMLInputElement>(null),
+    [template, setTemplate] = useState(
+      templates.length === 1 ? templates[0].id : "",
+    ),
     [dragging, setDragging] = useState(false);
 
   const update = (key: string, patch: Partial<Row>) =>
@@ -149,6 +165,7 @@ export function ProposalImport() {
         return {
           key: `csv-${i}`,
           include: true,
+          as: "archive" as const,
           title: cell(row, "title"),
           company: cell(row, "company"),
           first_name: first,
@@ -237,6 +254,11 @@ export function ProposalImport() {
       const row: Row = {
         key: `pdf-${sha256}`,
         include: !target.duplicate_of,
+        // Unsigned PDFs are often new work: start them as drafts.
+        as:
+          g && g.outcome !== "signed" && g.outcome !== "declined"
+            ? "draft"
+            : "archive",
         title:
           g?.title ??
           target.duplicate_of?.title ??
@@ -315,18 +337,19 @@ export function ProposalImport() {
   }
 
   async function importRows() {
-    const chosen = rows.filter(ready);
+    const chosen = rows.filter((r) => ready(r, template));
     if (!chosen.length || busy) return;
     setBusyLabel(importLabel(chosen.length));
     setBusy(true);
     setDone(null);
     let imported = 0,
+      drafted = 0,
       skipped = 0;
     for (const [i, r] of chosen.entries()) {
       setProgress(`Importing ${i + 1} of ${chosen.length}`);
       try {
         const result = await api<{
-          status: "imported" | "skipped";
+          status: "imported" | "drafted" | "skipped";
           proposal_id: string;
         }>("/api/imports/rows", {
           method: "POST",
@@ -341,15 +364,18 @@ export function ProposalImport() {
             signed_at: r.outcome === "signed" ? r.signed_at : "",
             proposify_id: r.proposify_id,
             pdf: r.pdf,
+            as: r.as,
+            ...(r.as === "draft" ? { template_id: template } : {}),
           }),
         });
-        if (result.status === "imported") imported++;
-        else skipped++;
+        if (result.status === "skipped") skipped++;
+        else if (result.status === "drafted") drafted++;
+        else imported++;
         update(r.key, {
           state:
-            result.status === "imported"
-              ? { kind: "imported", id: result.proposal_id }
-              : { kind: "duplicate", id: result.proposal_id },
+            result.status === "skipped"
+              ? { kind: "duplicate", id: result.proposal_id }
+              : { kind: result.status, id: result.proposal_id },
         });
       } catch (e) {
         update(r.key, {
@@ -362,10 +388,10 @@ export function ProposalImport() {
     }
     setProgress("");
     setBusy(false);
-    setDone({ imported, skipped });
+    setDone({ imported, drafted, skipped });
   }
 
-  const readyCount = rows.filter(ready).length;
+  const readyCount = rows.filter((r) => ready(r, template)).length;
   return (
     <div className="proposal-import stack">
       <section
@@ -382,12 +408,8 @@ export function ProposalImport() {
         }}
       >
         <Upload size={28} aria-hidden="true" />
-        <h2 className="t-card-title">Add proposal PDFs or a CSV export</h2>
-        <p className="muted">
-          Drop files here. Each PDF becomes an archived proposal with its
-          original attached. A CSV fills in the details, and PDFs with the same
-          title or ID attach to their row.
-        </p>
+        <h2 className="t-card-title">Add PDFs or a CSV export</h2>
+        <p className="muted">Drop files here.</p>
         <input
           ref={input}
           type="file"
@@ -476,10 +498,29 @@ export function ProposalImport() {
         <section className="import-review stack">
           <h2 className="t-card-title">Review before importing</h2>
           <p className="muted">
-            Check each proposal. Existing clients are matched by email and are
-            never changed. Imported proposals are archived and can't be sent or
-            signed in Yeswell.
+            A past proposal is kept as its PDF. A new draft turns the PDF&apos;s
+            text into an editable proposal you can price and send.
           </p>
+          {rows.some((r) => r.as === "draft" && r.state.kind === "ready") && (
+            <label className="field import-template">
+              <span>Template for new drafts</span>
+              <Select
+                value={template}
+                disabled={busy}
+                onChange={(e) => setTemplate(e.target.value)}
+              >
+                <option value="">Choose a template</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </Select>
+              <small className="muted">
+                Adds its pricing, terms and signatures.
+              </small>
+            </label>
+          )}
           <div className="import-table-scroll">
             <table className="staff-table import-table">
               <thead>
@@ -488,6 +529,7 @@ export function ProposalImport() {
                     <span className="visually-hidden">Include</span>
                   </th>
                   <th scope="col">Proposal</th>
+                  <th scope="col">Import as</th>
                   <th scope="col">Client</th>
                   <th scope="col">Date</th>
                   <th scope="col">Outcome</th>
@@ -499,8 +541,10 @@ export function ProposalImport() {
                   const locked =
                     busy ||
                     r.state.kind === "imported" ||
+                    r.state.kind === "drafted" ||
                     r.state.kind === "duplicate";
-                  const note = problem(r);
+                  const note = problem(r, template);
+                  const past = r.as === "archive";
                   return (
                     <tr key={r.key} data-state={r.state.kind}>
                       <td>
@@ -531,8 +575,10 @@ export function ProposalImport() {
                                 : "import-note"
                             }
                           >
-                            {r.state.kind === "imported" ||
-                            r.state.kind === "duplicate" ? (
+                            {r.state.kind === "drafted" ? (
+                              <a href={`/proposals/${r.state.id}`}>{note}</a>
+                            ) : r.state.kind === "imported" ||
+                              r.state.kind === "duplicate" ? (
                               <a href={`/proposals/${r.state.id}?view=record`}>
                                 {note}
                               </a>
@@ -541,6 +587,21 @@ export function ProposalImport() {
                             )}
                           </small>
                         )}
+                      </td>
+                      <td>
+                        <Select
+                          aria-label="Import as"
+                          value={r.as}
+                          disabled={locked || !r.pdf}
+                          onChange={(e) =>
+                            update(r.key, {
+                              as: e.target.value as Row["as"],
+                            })
+                          }
+                        >
+                          <option value="archive">Past proposal</option>
+                          <option value="draft">New draft</option>
+                        </Select>
                       </td>
                       <td>
                         <div className="import-client">
@@ -590,7 +651,7 @@ export function ProposalImport() {
                           aria-label="Date"
                           type="date"
                           value={r.date}
-                          disabled={locked}
+                          disabled={locked || !past}
                           onChange={(e) =>
                             update(r.key, { date: e.target.value })
                           }
@@ -601,7 +662,7 @@ export function ProposalImport() {
                           <Select
                             aria-label="Outcome"
                             value={r.outcome}
-                            disabled={locked}
+                            disabled={locked || !past}
                             onChange={(e) =>
                               update(r.key, {
                                 outcome: e.target.value as Outcome,
@@ -614,7 +675,7 @@ export function ProposalImport() {
                               </option>
                             ))}
                           </Select>
-                          {r.outcome === "signed" && (
+                          {past && r.outcome === "signed" && (
                             <input
                               aria-label="Signed date"
                               type="date"
@@ -653,7 +714,14 @@ export function ProposalImport() {
             <p className="muted" role="status">
               {progress ||
                 (done
-                  ? `${done.imported} imported${done.skipped ? ` | ${done.skipped} already imported` : ""}.`
+                  ? `${[
+                      done.imported && `${done.imported} imported`,
+                      done.drafted &&
+                        `${done.drafted} ${done.drafted === 1 ? "draft" : "drafts"} created`,
+                      done.skipped && `${done.skipped} already imported`,
+                    ]
+                      .filter(Boolean)
+                      .join(" | ")}.`
                   : "")}
               {done && done.imported > 0 && (
                 <>
