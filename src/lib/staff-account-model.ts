@@ -96,6 +96,12 @@ export const StaffAccountPatchSchema = z
     first_name: line(100).refine(Boolean, "Enter your first name.").optional(),
     last_name: line(100).optional(),
     job_title: line(120).optional(),
+    /** Owner, 30 Nov: signature under the note in client emails; blank uses the default. */
+    email_signature: z
+      .string()
+      .max(600, "Keep the signature under 600 characters.")
+      .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+      .optional(),
     phone: line(64)
       .refine((value) => !value || /^[+\d(][\d+().\s#x-]*$/i.test(value), {
         message: "Enter a phone number, including its area code.",
@@ -115,6 +121,7 @@ export type StaffAccount = {
   first_name: string;
   last_name: string;
   job_title: string;
+  email_signature: string;
   phone: string;
   theme: StaffTheme | null;
   timezone: string | null;
@@ -124,6 +131,22 @@ export type StaffAccount = {
   own_proposals_only: boolean;
   photo_url: string | null;
 };
+/** The signature used when someone hasn't written their own. */
+export function defaultEmailSignature(p: {
+  name: string;
+  title?: string;
+  company?: string;
+  phone?: string;
+  email?: string;
+}) {
+  return [
+    p.name,
+    [p.title, p.company].filter(Boolean).join(" | "),
+    [p.phone, p.email].filter(Boolean).join(" | "),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 export function staffName(first: string, last: string) {
   return [first, last].filter(Boolean).join(" ");
 }

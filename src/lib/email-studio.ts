@@ -14,6 +14,8 @@ import {
 import { editableEmail, validateTemplate } from "./email-template-content";
 import { emailIdentity, staffFromAddress } from "./email-identity";
 import { defaultValidUntil } from "./validity";
+import { senderProfile } from "./staff-account";
+import { workspaceStaff } from "./auth";
 import { proposalOrigin, workspaceOrigin } from "./links";
 const PreviewSchema = z
   .object({
@@ -22,6 +24,8 @@ const PreviewSchema = z
     body: z.unknown().optional(),
     button_label: z.string().optional(),
     request_id: z.string().uuid().optional(),
+    /** The Send panel's From person, so the preview shows their signature. */
+    sender_id: z.string().uuid().optional(),
   })
   .strict();
 export async function emailStudioPreview(
@@ -31,6 +35,11 @@ export async function emailStudioPreview(
   key: string,
   input: unknown,
   test = false,
+  members: (
+    workspaceId: string,
+  ) => Promise<
+    { user_id: string; display_name: string; email: string }[]
+  > = workspaceStaff,
 ) {
   check(actor.actor.startsWith("staff:"), "Staff authorization required", 403);
   const options = PreviewSchema.parse(input),
@@ -107,12 +116,27 @@ export async function emailStudioPreview(
       search_text: "",
     };
   }
-  p.sender = {
+  const chosen =
+    options.sender_id && options.sender_id !== actor.actor.slice(6)
+      ? (await members(repo.workspaceId)).find(
+          (m) => m.user_id === options.sender_id,
+        )
+      : undefined;
+  check(
+    !options.sender_id || chosen || options.sender_id === actor.actor.slice(6),
+    "Choose a sender who belongs to this workspace",
+    400,
+  );
+  const person = chosen ?? {
     user_id: actor.actor.slice(6),
     display_name: actor.staff_name || actor.staff_email || "Staff",
     email: actor.staff_email || "",
+  };
+  p.sender = {
+    ...person,
     company_name: settings.company_name,
     sending_domain: settings.sending_domain ?? "",
+    ...(await senderProfile(repo, person, settings.company_name)),
   };
   let logo: string | undefined, logo_error: string | undefined;
   if (p.workspace_settings?.logo && !key.startsWith("team_")) {

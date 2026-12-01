@@ -60,7 +60,10 @@ it("proposal and reminder HTML keep the note/brand/footer, exactly one button an
       expect(m.html).toContain(
         "Here is the agreed scope. &lt;Enjoy&gt; &amp; thank you.",
       );
-    expect(m.html).toContain("Sent by Alex Morgan at Example Studio");
+    // Owner, 30 Nov: the sender's signature sits under the note.
+    expect(m.html).toContain('class="email-signature"');
+    expect(m.html).toMatch(/email-signature[\s\S]*Alex Morgan/);
+    expect(m.html).not.toContain("Sent by Alex Morgan");
     expect(m.html).toContain("/brand/logo");
     expect(m.html).not.toMatch(/One-time|Monthly|Yearly|\$2,750|\$25/);
     expect(m.html.replace(/<[^>]*>/g, "")).not.toContain("https://");

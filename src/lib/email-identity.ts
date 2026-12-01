@@ -41,6 +41,8 @@ export type ProposalSender = {
   job_title?: string;
   phone?: string;
   photo_path?: string;
+  /** The email signature at send time, shown under the note. */
+  signature?: string;
 };
 export function emailIdentity(p: Proposal) {
   const sender = p.sender;

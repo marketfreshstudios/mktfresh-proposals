@@ -10365,3 +10365,21 @@ dialog.foundation-sheet.block-style-sheet {
   height: 16px;
   opacity: 0.8;
 }
+
+/* Send panel: the email exactly as the client receives it (owner, 30 Nov). */
+.send-email-preview {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.send-email-preview h3 {
+  margin: 0;
+  font: 600 13px/18px var(--font-ui);
+}
+.send-email-preview iframe {
+  width: 100%;
+  min-height: 320px;
+  border: 1px solid var(--line, #dce3e6);
+  border-radius: 12px;
+  background: #ffffff;
+}

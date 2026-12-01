@@ -22,6 +22,8 @@ export type EmailLayoutContent = {
   sender: string;
   senderTitle?: string;
   senderPhoto?: string;
+  /** The sender's email signature, shown under the note. */
+  signature?: string;
   contact: string;
   accent: string;
   logo?: string;
@@ -55,6 +57,8 @@ function emailFont(choice: FontChoice | undefined, fallback: string) {
 /** Inline fallbacks and table layout also work in clients that strip CSS. */
 export function emailLayout(c: EmailLayoutContent) {
   const e = escape;
+  // Team notifications come from Yeswell, never with a person's signature.
+  const signature = c.staff ? "" : (c.signature?.trim() ?? "");
   const accent = /^#[a-f0-9]{6}$/i.test(c.accent) ? c.accent : "#365c4a";
   const band = c.staff ? "#13303a" : accent;
   const action = c.staff ? "#b4532a" : accent;
@@ -101,13 +105,14 @@ ${c.staff ? (c.origin ? `<img class="email-logo-light" src="${e(c.origin)}/brand
 ${c.test ? '<p style="margin:0 0 12px"><span class="email-test-tag" style="display:inline-block;border-radius:6px;padding:3px 8px;font-size:12px;line-height:18px;color:#3c4a50;background-color:#e4eaed">TEST EMAIL | SENT ONLY TO YOU</span></p>' : ""}
 <h1 class="email-title email-ink" style="font-family:${e(titleFont)};font-size:34px;line-height:40px;font-weight:${c.staff ? 400 : 650};color:${headingInk};margin:0 0 20px">${e(c.title)}</h1>
 <div class="email-body email-ink" style="font-size:16px;line-height:26px;color:#1c1b18">${c.bodyHtml}</div>
+${signature ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="email-signature" style="margin-top:4px"><tr>${c.senderPhoto ? `<td valign="top" style="padding:2px 12px 0 0"><img src="${e(c.senderPhoto)}" alt="" width="40" height="40" style="display:block;border-radius:50%"></td>` : ""}<td valign="top"><p class="email-ink" style="font-size:14px;line-height:22px;color:#1c1b18;margin:0;white-space:pre-line">${e(signature)}</p></td></tr></table>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="360" style="width:100%;max-width:360px;table-layout:fixed;border-collapse:separate!important;margin-top:24px">
 <tr><td class="email-action" bgcolor="${action}" style="background-color:${action};border:1px solid ${action};border-radius:9999px;mso-padding-alt:14px 24px;text-align:center">
 <a class="email-cta" href="${e(c.button.url)}" style="display:block;word-break:break-word;overflow-wrap:anywhere;padding:14px 24px;border-radius:9999px;font-family:${e(bodyFont)};font-size:16px;font-weight:600;line-height:22px;color:${accentText(action)};text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:150%;mso-text-raise:21pt" hidden>&emsp;</i><span style="mso-text-raise:10.5pt"><![endif]-->${e(c.button.label)}<!--[if mso]></span><i style="mso-font-width:150%" hidden>&emsp;&#8203;</i><![endif]--></a>
 </td></tr></table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:30px"><tr><td class="email-line" style="border-top:1px solid #dce3e6;padding-top:18px">
-${c.senderPhoto ? `<img src="${e(c.senderPhoto)}" alt="" width="32" height="32" style="display:block;border-radius:50%;margin:0 0 8px">` : ""}
-<p class="email-muted" style="font-size:12px;line-height:19px;color:#56646a;margin:0">${c.staff ? `Yeswell notification for ${e(c.workspace)}` : `Sent by ${e(c.sender)} at ${e(c.workspace)}`}</p>${c.senderTitle ? `<p class="email-muted" style="font-size:12px;line-height:19px;color:#56646a;margin:0">${e(c.senderTitle)}</p>` : ""}
+${!signature && c.senderPhoto ? `<img src="${e(c.senderPhoto)}" alt="" width="32" height="32" style="display:block;border-radius:50%;margin:0 0 8px">` : ""}
+<p class="email-muted" style="font-size:12px;line-height:19px;color:#56646a;margin:0">${c.staff ? `Yeswell notification for ${e(c.workspace)}` : signature ? e(c.workspace) : `Sent by ${e(c.sender)} at ${e(c.workspace)}`}</p>${!signature && c.senderTitle ? `<p class="email-muted" style="font-size:12px;line-height:19px;color:#56646a;margin:0">${e(c.senderTitle)}</p>` : ""}
 ${c.contact && !c.staff ? `<p class="email-muted" style="font-size:12px;line-height:19px;color:#56646a;margin:6px 0 0;white-space:pre-line">${e(c.contact)}</p>` : ""}
 ${c.poweredBy && !c.staff ? `<p class="email-muted" style="font-size:11px;line-height:18px;color:#56646a;margin:18px 0 0"><a href="https://yeswell.co" rel="noopener" style="color:#56646a;text-decoration:none"><img src="${e(c.poweredBy.origin)}/favicon-16.png" width="14" height="14" alt="" style="vertical-align:middle;margin-right:5px">Powered by Yeswell</a></p>` : ""}
 </td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></div></body></html>`;
@@ -116,11 +121,14 @@ ${c.poweredBy && !c.staff ? `<p class="email-muted" style="font-size:11px;line-h
     c.test ? "TEST EMAIL | SENT ONLY TO YOU" : "",
     c.title,
     c.bodyText,
+    signature,
     `${c.button.label}: ${c.button.url}`,
     c.staff
       ? `Yeswell notification for ${c.workspace}`
-      : `Sent by ${c.sender} at ${c.workspace}`,
-    c.senderTitle,
+      : signature
+        ? c.workspace
+        : `Sent by ${c.sender} at ${c.workspace}`,
+    signature ? "" : c.senderTitle,
     c.staff ? "" : c.contact,
     c.poweredBy && !c.staff ? "Powered by Yeswell | https://yeswell.co" : "",
   ]
