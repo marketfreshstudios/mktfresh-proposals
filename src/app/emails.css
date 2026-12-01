@@ -700,3 +700,48 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* The heading under the logo: edited in place, styled from its edit bar. */
+.studio-email-editor .email-title-edit {
+  display: block;
+  border-radius: 5px;
+}
+.studio-email-editor .email-title-edit .tiptap {
+  font: inherit;
+  text-align: inherit;
+  padding: 0;
+  min-height: 1em;
+  outline: 0;
+}
+.studio-email-editor .email-title-edit p {
+  margin: 0;
+  font: inherit;
+}
+.studio-email-editor .email-title-edit:focus-within {
+  outline: 1.5px solid var(--editor-selection-outline);
+  outline-offset: 6px;
+}
+.studio-email-editor
+  .email-preview-frame[data-editable="true"]
+  .email-title-edit:not(:focus-within) {
+  outline: 1px dashed var(--border-strong, #9aa7ad);
+  outline-offset: 6px;
+  cursor: text;
+}
+.studio-email-editor
+  .email-preview-frame[data-editable="true"]
+  .email-title-edit:not(:focus-within):hover {
+  outline: 1.5px solid var(--editor-selection-outline);
+}
+.studio-email-editor .email-title-slot {
+  display: block;
+  margin: 0 0 20px;
+}
+.email-title-sizes {
+  display: inline-flex;
+  gap: 2px;
+}
+.email-title-sizes button {
+  min-width: 32px;
+  font: 600 13px/1 var(--font-ui);
+}

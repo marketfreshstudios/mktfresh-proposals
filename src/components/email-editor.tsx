@@ -1,5 +1,6 @@
 "use client";
 import { chromeIcons } from "./staff-icons";
+import { AlignCenter, AlignLeft, Bold, Plus, Trash2 } from "lucide-react";
 import { Select } from "./form-controls";
 import { useReloadGuard } from "./reload-safety";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -28,6 +29,8 @@ import { blockText } from "../lib/editor-document";
 import {
   emailFields,
   editableEmail,
+  editableTitle,
+  defaultTitleStyle,
   validateTemplate,
   plainBody,
   type EmailTemplate,
@@ -38,15 +41,30 @@ import {
   emailAttachments,
   emailIsDefault,
 } from "../lib/email-editor";
+import { definition } from "../lib/email-template-content";
+
+const definitionTitle = (key: string) => definition(key).title;
 import { emailWhen, studioDate } from "../lib/studio-v3";
 import { EmailCanvas } from "./email-canvas";
 
-type Draft = Pick<EmailTemplate, "subject" | "body" | "button_label">;
-const draftOf = (t: Draft): Draft => ({
-  subject: t.subject,
-  body: t.body,
-  button_label: t.button_label,
-});
+type Draft = Pick<
+  EmailTemplate,
+  "subject" | "body" | "button_label" | "title" | "title_style"
+>;
+const draftOf = (
+  t: Pick<EmailTemplate, "subject" | "body" | "button_label"> &
+    Partial<Pick<EmailTemplate, "title" | "title_style">>,
+): Draft => {
+  const style = t.title_style ?? defaultTitleStyle;
+  return {
+    subject: t.subject,
+    body: t.body,
+    button_label: t.button_label,
+    title: t.title ?? "",
+    // Fixed key order: drafts are compared as JSON.
+    title_style: { size: style.size, align: style.align, bold: style.bold },
+  };
+};
 const equal = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 type Preview = {
   subject: string;
@@ -104,11 +122,13 @@ function InlineEmailEditor({
   const scope = useBlockToolbar(),
     selection = useBlockSelection(),
     bodyFrame = useRef<HTMLElement | null>(null),
+    titleFrame = useRef<HTMLElement | null>(null),
     requestNo = useRef(0),
     testId = useRef(crypto.randomUUID());
   const editable =
       editableEmail(template) &&
       (!template.key.startsWith("team_") || data.user.staff_role === "owner"),
+    titleEditable = editable && editableTitle(template),
     tabs = editable
       ? ["Fields", "Details", "Plain text"]
       : ["Details", "Plain text"],
@@ -350,8 +370,8 @@ function InlineEmailEditor({
     activeTab === "Fields" && editable ? (
       <>
         <p className="email-fields-hint">
-          Click in the subject or body, then click a field to insert it. Pricing
-          fields are optional and aren’t in the defaults.
+          Click in the subject, title or body, then click a field to insert it.
+          Pricing fields are optional and aren’t in the defaults.
         </p>
         <FieldOptions
           labels={allowed}
@@ -541,7 +561,9 @@ function InlineEmailEditor({
             {preview ? (
               <EmailCanvas
                 html={preview.html}
-                renderKey={`${template.key}:${proposal}:${JSON.stringify(preview.values)}`}
+                renderKey={`${template.key}:${proposal}:${JSON.stringify(preview.values)}:${/<h1[^>]*>/.test(preview.html) ? "title" : "no-title"}`}
+                titleFrame={titleFrame}
+                titleMode={titleEditable ? "edit" : "field"}
                 body={form.body}
                 values={values}
                 dark={dark}
@@ -590,12 +612,47 @@ function InlineEmailEditor({
                   </>
                 }
                 title={
-                  valuesOn ? (
-                    values["proposal.title"]
+                  !titleEditable ? (
+                    valuesOn ? (
+                      values["proposal.title"]
+                    ) : (
+                      <span className="field-chip" data-field="proposal.title">
+                        {emailFields["proposal.title"]}
+                      </span>
+                    )
+                  ) : form.title ? (
+                    <div onFocusCapture={() => selection.select("email-title")}>
+                      <FieldEditor
+                        label="Email title"
+                        plainText
+                        value={plainBody(form.title)}
+                        map={values}
+                        pickerMap={pickerMap}
+                        fieldLabels={emailFields}
+                        showNames={!valuesOn}
+                        maxLength={200}
+                        onChange={(body) =>
+                          edit({
+                            title: blockText({
+                              type: "paragraph",
+                              content: body,
+                            }).replace(/\s*[\r\n]+\s*/g, " "),
+                          })
+                        }
+                      />
+                    </div>
                   ) : (
-                    <span className="field-chip" data-field="proposal.title">
-                      {emailFields["proposal.title"]}
-                    </span>
+                    <Button
+                      className="email-title-add"
+                      onClick={() =>
+                        edit({
+                          title: definitionTitle(template.key),
+                        })
+                      }
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                      Add title
+                    </Button>
                   )
                 }
               />
@@ -626,6 +683,79 @@ function InlineEmailEditor({
       >
         {panel}
       </ToolsPanel>
+      {titleEditable && form.title && selection.selected === "email-title" && (
+        <EditBar variant="email" frame={titleFrame}>
+          <span
+            className="email-title-sizes"
+            role="group"
+            aria-label="Title size"
+          >
+            {(["small", "medium", "large"] as const).map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-pressed={form.title_style.size === size}
+                aria-label={`${size[0].toUpperCase()}${size.slice(1)} title`}
+                title={`${size[0].toUpperCase()}${size.slice(1)}`}
+                onClick={() =>
+                  edit({ title_style: { ...form.title_style, size } })
+                }
+              >
+                {size === "small" ? "S" : size === "medium" ? "M" : "L"}
+              </button>
+            ))}
+          </span>
+          <button
+            type="button"
+            aria-label="Bold title"
+            title="Bold"
+            aria-pressed={form.title_style.bold}
+            onClick={() =>
+              edit({
+                title_style: {
+                  ...form.title_style,
+                  bold: !form.title_style.bold,
+                },
+              })
+            }
+          >
+            <Bold size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Align title left"
+            title="Align left"
+            aria-pressed={form.title_style.align === "left"}
+            onClick={() =>
+              edit({ title_style: { ...form.title_style, align: "left" } })
+            }
+          >
+            <AlignLeft size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Center title"
+            title="Center"
+            aria-pressed={form.title_style.align === "center"}
+            onClick={() =>
+              edit({ title_style: { ...form.title_style, align: "center" } })
+            }
+          >
+            <AlignCenter size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Remove title"
+            title="Remove title"
+            onClick={() => {
+              selection.clear();
+              edit({ title: "" });
+            }}
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        </EditBar>
+      )}
       {editable && selection.selected === "email-body" && editor && (
         <EditBar variant="email" frame={bodyFrame}>
           <span className="edit-format-target" ref={scope?.setTarget} />

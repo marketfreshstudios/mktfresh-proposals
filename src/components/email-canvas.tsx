@@ -48,6 +48,8 @@ export function EmailCanvas({
   caption,
   bodyFrame,
   title,
+  titleMode = "field",
+  titleFrame,
   signatureNote,
 }: {
   html: string;
@@ -61,6 +63,10 @@ export function EmailCanvas({
   bodyFrame: React.RefObject<HTMLElement | null>;
   /** Shown in place of the heading when it is the proposal title. */
   title?: ReactNode;
+  /** edit: the heading is an editor, or an Add title slot when removed.
+      field: show `title` only when the heading is the proposal title. */
+  titleMode?: "edit" | "field";
+  titleFrame?: React.RefObject<HTMLElement | null>;
   /** Shown under the sender's signature, which is edited in Account. */
   signatureNote?: ReactNode;
 }) {
@@ -106,9 +112,23 @@ export function EmailCanvas({
       nodes.signature.dataset.editorChrome = "";
       signature.after(nodes.signature);
     } else nodes.signature = null;
-    // The heading is the proposal title: show it as a field, like the subject.
     const heading = wrap.querySelector<HTMLElement>(".email-title");
-    if (
+    if (titleMode === "edit") {
+      nodes.title ??= document.createElement("span");
+      if (heading) {
+        nodes.title.className = "email-title-edit block-frame";
+        delete nodes.title.dataset.editorChrome;
+        heading.replaceChildren(nodes.title);
+        if (titleFrame) titleFrame.current = heading;
+      } else {
+        // Removed: an Add title slot sits where the heading was.
+        nodes.title.className = "email-title-slot";
+        nodes.title.dataset.editorChrome = "";
+        content.before(nodes.title);
+        if (titleFrame) titleFrame.current = null;
+      }
+    } else if (
+      // The heading is the proposal title: show it as a field, like the subject.
       heading &&
       values["proposal.title"] &&
       heading.textContent?.trim() === values["proposal.title"].trim()
@@ -147,6 +167,17 @@ export function EmailCanvas({
       ?.querySelector<HTMLElement>(".email-rendered")
       ?.setAttribute("data-dark", String(dark));
   }, [dark, targets]);
+  // Title size, weight and alignment change in place, so the open edit bar
+  // keeps its anchor instead of the whole preview being rebuilt.
+  useLayoutEffect(() => {
+    const live = host.current?.querySelector<HTMLElement>(".email-title");
+    const next = new DOMParser()
+      .parseFromString(html, "text/html")
+      .querySelector(".email-title");
+    if (!live || !next) return;
+    live.setAttribute("style", next.getAttribute("style") ?? "");
+    live.className = next.className;
+  }, [html, targets]);
   return (
     <>
       <div

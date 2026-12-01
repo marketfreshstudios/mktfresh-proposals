@@ -29,6 +29,20 @@ export const plainBody = (text: string): RichText => ({
     content: text ? [{ type: "text", text }] : [],
   })),
 });
+export type EmailTitleStyle = {
+  size: "small" | "medium" | "large";
+  align: "left" | "center";
+  bold: boolean;
+};
+export const defaultTitleStyle: EmailTitleStyle = {
+  size: "large",
+  align: "left",
+  bold: true,
+};
+/** Client emails can change or remove the heading under the logo. */
+export function editableTitle(t: { staff: boolean }) {
+  return !t.staff;
+}
 const def = (
   key: string,
   name: string,
@@ -42,6 +56,12 @@ const def = (
   subject,
   body: plainBody(body),
   button_label: label,
+  // The heading under the logo. Empty means no heading.
+  title:
+    key === "question_reply"
+      ? "A reply to your question"
+      : "{{proposal.title}}",
+  title_style: { ...defaultTitleStyle },
   staff,
   version_id: null as string | null,
   updated_at: null as string | null,
@@ -350,10 +370,25 @@ export function validateTemplate(input: unknown, key?: string) {
         .min(1)
         .max(80)
         .refine((v) => !/[\r\n{}]/.test(v), "Button label must be plain text"),
+      title: z
+        .string()
+        .trim()
+        .max(200)
+        .refine((v) => !/[\r\n]/.test(v), "Title must be one line")
+        .optional(),
+      title_style: z
+        .object({
+          size: z.enum(["small", "medium", "large"]),
+          align: z.enum(["left", "center"]),
+          bold: z.boolean(),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .parse(input);
   resolveEmailText(t.subject);
+  if (t.title) resolveEmailText(t.title);
   validateEmailBody(t.body);
   if (key === "question_reply") {
     const allowed = new Set(["workspace.name", "sender.name"]);
@@ -370,6 +405,7 @@ export function validateTemplate(input: unknown, key?: string) {
       for (const child of node.content ?? []) visit(child);
     };
     fields(t.subject);
+    if (t.title) fields(t.title);
     visit(t.body);
   }
   return t;

@@ -23,6 +23,8 @@ const PreviewSchema = z
     subject: z.string().optional(),
     body: z.unknown().optional(),
     button_label: z.string().optional(),
+    title: z.string().optional(),
+    title_style: z.unknown().optional(),
     request_id: z.string().uuid().optional(),
     /** The Send panel's From person, so the preview shows their signature. */
     sender_id: z.string().uuid().optional(),
@@ -48,7 +50,11 @@ export async function emailStudioPreview(
       definition(key);
   check(
     editableEmail(stored) ||
-      (!options.subject && !options.body && !options.button_label),
+      (!options.subject &&
+        !options.body &&
+        !options.button_label &&
+        options.title === undefined &&
+        options.title_style === undefined),
     "Staff notifications are read-only",
     403,
   );
@@ -58,6 +64,8 @@ export async function emailStudioPreview(
       subject: options.subject ?? stored.subject,
       body: options.body ?? stored.body,
       button_label: options.button_label ?? stored.button_label,
+      title: options.title ?? stored.title,
+      title_style: options.title_style ?? stored.title_style,
     }),
   };
   const settings = (
