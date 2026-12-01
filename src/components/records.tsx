@@ -3564,6 +3564,9 @@ export function RecordV4({
                     {timestamp(item.at, data)}
                     {item.e ? ` | ${person(item.e.actor, data)}` : ""} | To{" "}
                     {item.log.snapshot.to}
+                    {item.log.snapshot.cc?.length
+                      ? ` | CC ${item.log.snapshot.cc.join(", ")}`
+                      : ""}
                   </small>
                 </span>
               </summary>

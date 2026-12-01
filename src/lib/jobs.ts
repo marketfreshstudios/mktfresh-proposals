@@ -48,6 +48,7 @@ export interface Mailer {
       from?: string;
       reply_to?: string;
       to: string;
+      cc?: string[];
       subject: string;
       text: string;
       html?: string;
@@ -68,6 +69,7 @@ export class ResendMailer implements Mailer {
       from?: string;
       reply_to?: string;
       to: string;
+      cc?: string[];
       subject: string;
       text: string;
       html?: string;
@@ -362,6 +364,7 @@ export class Worker {
           from: snapshot.from,
           reply_to: snapshot.reply_to,
           to: snapshot.to,
+          ...(snapshot.cc?.length ? { cc: snapshot.cc } : {}),
           subject: snapshot.subject,
           text: snapshot.text,
           html: snapshot.html,

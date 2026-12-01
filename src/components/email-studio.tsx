@@ -183,6 +183,12 @@ export function EmailTimelineBody({ log }: { log: EmailLog }) {
       <dl>
         <dt>To</dt>
         <dd>{log.snapshot.to}</dd>
+        {log.snapshot.cc?.length ? (
+          <>
+            <dt>CC</dt>
+            <dd>{log.snapshot.cc.join(", ")}</dd>
+          </>
+        ) : null}
         <dt>From</dt>
         <dd>{log.snapshot.from}</dd>
         <dt>Sent</dt>
@@ -237,6 +243,12 @@ export function ProposalEmailLog({
                 <dl>
                   <dt>To</dt>
                   <dd>{log.snapshot.to}</dd>
+                  {log.snapshot.cc?.length ? (
+                    <>
+                      <dt>CC</dt>
+                      <dd>{log.snapshot.cc.join(", ")}</dd>
+                    </>
+                  ) : null}
                   <dt>From</dt>
                   <dd>{log.snapshot.from}</dd>
                   <dt>Sent</dt>

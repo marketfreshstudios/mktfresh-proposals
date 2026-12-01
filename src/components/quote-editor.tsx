@@ -307,6 +307,7 @@ function QuoteEditorContent({
     [note, setNote] = useState<import("../lib/model").RichText>(plainBody("")),
     [delivery, setDelivery] = useState<"email" | "manual">("email"),
     [emailSubject, setEmailSubject] = useState(""),
+    [ccText, setCcText] = useState(""),
     [emailError, setEmailError] = useState(""),
     [emailLoaded, setEmailLoaded] = useState(false),
     [emailRetry, setEmailRetry] = useState(0),
@@ -884,7 +885,7 @@ function QuoteEditorContent({
           sender_user_id: sender,
           delivery_method: delivery,
           ...(delivery === "email"
-            ? { subject: emailSubject, body: note }
+            ? { subject: emailSubject, body: note, cc: ccList(ccText) }
             : {}),
           ...(!protectedLink
             ? { password: null }
@@ -1451,6 +1452,21 @@ function QuoteEditorContent({
         )}
         {delivery === "email" && (
           <>
+            <Field
+              label="CC"
+              hint="They get the same email and link. Separate addresses with commas."
+            >
+              <input
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                spellCheck={false}
+                value={ccText}
+                disabled={locked}
+                placeholder="name@example.com"
+                onChange={(e) => setCcText(e.target.value)}
+              />
+            </Field>
             {(emailError || emailValidation) && (
               <Banner tone="danger" title="Check the email">
                 {emailError || emailValidation}
@@ -3534,4 +3550,12 @@ export function QuoteEditor(props: ComponentProps<typeof QuoteEditorContent>) {
       <QuoteEditorContent {...props} />
     </BlockScope>
   );
+}
+
+/** Split the CC field on commas, semicolons, spaces and new lines. */
+function ccList(text: string) {
+  return text
+    .split(/[\s,;]+/)
+    .map((email) => email.trim())
+    .filter(Boolean);
 }

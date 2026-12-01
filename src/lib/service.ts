@@ -833,6 +833,7 @@ export class ProposalService {
       note?: string;
       subject?: string;
       body?: import("./model").RichText;
+      cc?: string[];
       password?: string | null;
       reopen?: boolean;
       expected_revision?: number;
@@ -851,6 +852,7 @@ export class ProposalService {
     );
     const delivery = options.delivery_method ?? "email";
     check(["email", "manual"].includes(delivery), "Choose a delivery method");
+    const cc = delivery === "email" ? sendCc(options.cc) : [];
     const members = await this.members(this.repo.workspaceId);
     const selected = members.find((m) => m.user_id === senderId);
     check(selected, "Choose a sender who belongs to this workspace", 400);
@@ -997,6 +999,7 @@ export class ProposalService {
         event(p, "reopened", actor, { previous_status: "declined" }, now);
       }
       p.sender = sender;
+      const copies = ccWithout(cc, p.client.email);
       p.notification_emails = [
         ...new Set(
           [
@@ -1032,6 +1035,7 @@ export class ProposalService {
           confirmed_sections: confirmedSections,
           delivery_method: delivery,
           actor_name: actor.staff_name ?? actor.staff_email ?? "Staff",
+          ...(copies.length ? { cc: copies } : {}),
         },
         now,
       );
@@ -1042,6 +1046,7 @@ export class ProposalService {
           "send:" + version.version_no,
           {
             to: p.client.email,
+            ...(copies.length ? { cc: copies } : {}),
             email_template_key: "proposal_sent",
             email_template: mailContent,
             subject: options.subject ?? p.title,
@@ -1739,4 +1744,24 @@ export function publicResult(
       .filter((f) => f.kind === "sealed")
       .map((f) => ({ id: f.id, stage: f.stage, sha256: f.sha256 })),
   };
+}
+
+const ccEmail = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+/** CC addresses for a proposal email: trimmed, unique, valid, at most 5. */
+export function sendCc(input: string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of input ?? []) {
+    const email = raw.trim();
+    if (!email) continue;
+    check(ccEmail.test(email), `${email} isn't a valid email address`);
+    if (seen.has(email.toLowerCase())) continue;
+    seen.add(email.toLowerCase());
+    out.push(email);
+  }
+  check(out.length <= 5, "Add up to 5 CC addresses");
+  return out;
+}
+function ccWithout(cc: string[], to: string) {
+  return cc.filter((email) => email.toLowerCase() !== to.toLowerCase());
 }
