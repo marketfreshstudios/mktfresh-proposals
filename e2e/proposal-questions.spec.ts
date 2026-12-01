@@ -516,7 +516,7 @@ test("question endpoints honor passwords, the hourly limit, proposal isolation, 
   expect(limited.headers()["retry-after"]).toBe("3600");
   const declined = await request.post(`/api/public/${p.token}/decline`, {
     headers,
-    data: {},
+    data: { reasons: ["timing"] },
   });
   expect(declined.ok(), await declined.text()).toBe(true);
   expect((await request.get(url, { headers })).status()).toBe(410);

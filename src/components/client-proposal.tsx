@@ -1,4 +1,5 @@
 "use client";
+import { DECLINE_REASONS } from "../lib/decline-reasons";
 import {
   printedChoiceGroupLabel,
   choiceRequired,
@@ -239,6 +240,10 @@ function NewClientFlow({
     [ended, setEnded] = useState(false),
     [password, setPassword] = useState("");
   const [declineNote, setDeclineNote] = useState("");
+  const [declineReasons, setDeclineReasons] = useState<string[]>([]);
+  const declineOther = declineReasons.includes("other"),
+    declineReady =
+      declineReasons.length > 0 && (!declineOther || !!declineNote.trim());
   const [stale, setStale] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -1432,25 +1437,55 @@ function NewClientFlow({
                         {contact.name || "The sender"} will be told you’ve
                         decided not to go ahead. The link will close.
                       </p>
+                      <fieldset className="decline-reasons">
+                        <legend>
+                          Why are you declining? Choose all that apply.
+                        </legend>
+                        {DECLINE_REASONS.map((reason) => (
+                          <label key={reason.id} className="check-row">
+                            <input
+                              type="checkbox"
+                              checked={declineReasons.includes(reason.id)}
+                              disabled={busy}
+                              onChange={(e) =>
+                                setDeclineReasons((current) =>
+                                  e.target.checked
+                                    ? [...current, reason.id]
+                                    : current.filter((id) => id !== reason.id),
+                                )
+                              }
+                            />
+                            {reason.label}
+                          </label>
+                        ))}
+                      </fieldset>
                       <label className="field">
-                        Note (optional)
+                        {declineOther
+                          ? "Your reason"
+                          : "Anything else you'd like us to know? (optional)"}
                         <textarea
                           maxLength={2000}
                           value={declineNote}
                           disabled={busy}
+                          required={declineOther}
+                          aria-required={declineOther}
                           onChange={(e) => setDeclineNote(e.target.value)}
                         />
                       </label>
                       <DialogActions>
                         <Button
                           variant="danger"
-                          disabled={preview || busy}
+                          disabled={preview || busy || !declineReady}
                           onClick={async () => {
-                            if (preview || pending.current) return;
+                            if (preview || pending.current || !declineReady)
+                              return;
                             pending.current = true;
                             setBusy(true);
                             try {
-                              await submit("decline", { note: declineNote });
+                              await submit("decline", {
+                                note: declineNote,
+                                reasons: declineReasons,
+                              });
                               setBrand({ ...brand, ended: "declined" });
                               setEnded(true);
                             } catch {
