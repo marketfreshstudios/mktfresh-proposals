@@ -19,7 +19,7 @@ import {
   ConnectionSteps,
   ConnectionTiles,
 } from "./connection-detail";
-import { Archive, FileText, Link2, Mail, ShieldCheck } from "lucide-react";
+import { Archive, FileText, Link2, Mail, ShieldCheck, X } from "lucide-react";
 import type { ConnectionStatus } from "../lib/workspace-setup";
 import { quoteLayout } from "../lib/proposal-styles";
 import { useConnectorRestore } from "./connector-restore";
@@ -421,6 +421,7 @@ export function CatalogStudio({
                   </span>
                   <span className="num-col">
                     <span className="catalog-price">
+                      {i.variable_price ? "From " : ""}
                       {(i.sublines ?? [i])
                         .map(
                           (s) =>
@@ -477,7 +478,11 @@ export function CatalogStudio({
                 </StaffTableEmpty>
               )}
             </StaffTable>
-            <Button onClick={() => setAdding(true)} disabled={readOnly}>
+            <Button
+              className="studio-products-add"
+              onClick={() => setAdding(true)}
+              disabled={readOnly}
+            >
               Add one-time product
             </Button>
           </div>
@@ -493,7 +498,7 @@ export function CatalogStudio({
                   className="btn"
                   onClick={() => pick(null)}
                 >
-                  <Icon name="chevron-right" />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </header>
               {item ? (
@@ -596,7 +601,8 @@ function CatalogItem({
     [then, setThen] = useState(
       i?.schedule ? String(i.schedule.then.amount / 100) : "",
     ),
-    [copy, setCopy] = useState(String(i?.plan_terms?.client_copy ?? ""));
+    [copy, setCopy] = useState(String(i?.plan_terms?.client_copy ?? "")),
+    [variable, setVariable] = useState(i?.variable_price ?? false);
   return (
     <form
       className="stack"
@@ -619,6 +625,7 @@ function CatalogItem({
                 amount: Math.round(Number(f.get("price")) * 100),
                 active: f.get("active") === "on",
                 legacy: f.get("legacy") === "on",
+                variable_price: !i?.stripe_lookup_key && variable,
                 stripe_lookup_key: f.get("stripe_lookup_key") || null,
                 qbo_item_ref: f.get("qbo_item_ref") || null,
                 min_term_months: minimum ? Number(minimum) : null,
@@ -682,7 +689,22 @@ function CatalogItem({
         </div>
       ) : (
         <div className="studio-brand-grid">
-          <Field label="List price">
+          <label className="check studio-variable-price">
+            <Switch
+              name="variable_price"
+              checked={variable}
+              onChange={(e) => setVariable(e.currentTarget.checked)}
+            />
+            Price varies by proposal
+          </label>
+          <Field
+            label={variable ? "Lowest price" : "List price"}
+            hint={
+              variable
+                ? "Set the price on each proposal. A lower price gets flagged for review."
+                : undefined
+            }
+          >
             <input
               name="price"
               readOnly={!!i?.stripe_lookup_key}

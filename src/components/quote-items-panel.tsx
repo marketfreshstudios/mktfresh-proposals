@@ -1,4 +1,5 @@
 "use client";
+import { listPriceDiffers } from "../lib/quote-model";
 import { PanelHeading } from "./editor/panel-heading";
 import { PanelCard } from "./editor/tools-panel";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -531,12 +532,7 @@ export function QuoteItemsPanel({
     const aiPrice =
       aiPlanAmounts ||
       ((i.ai_entered || aiUnreviewed) &&
-        i.sublines.some(
-          (s) =>
-            s.list_amount !== null &&
-            s.amount !== s.list_amount &&
-            !i.price_review?.[s.id],
-        ));
+        i.sublines.some((s) => listPriceDiffers(s) && !i.price_review?.[s.id]));
     return (
       <section
         className="editor-panel-card quote-item quote-row"
@@ -787,13 +783,13 @@ export function QuoteItemsPanel({
                   </div>
                 </div>
                 {(i.ai_entered || aiUnreviewed) &&
-                  s.list_amount !== null &&
-                  s.amount !== s.list_amount &&
+                  listPriceDiffers(s) &&
                   !i.price_review?.[s.id] && (
                     <div className="price-review">
                       <p>
-                        Claude entered {money(s.amount, currency)}. The product
-                        list price is {money(s.list_amount, currency)}.
+                        {s.list_floor
+                          ? `Claude entered ${money(s.amount, currency)}, below this product's lowest price of ${money(s.list_amount!, currency)}.`
+                          : `Claude entered ${money(s.amount, currency)}. The product list price is ${money(s.list_amount!, currency)}.`}
                       </p>
                       <Button
                         onClick={() =>
@@ -807,7 +803,7 @@ export function QuoteItemsPanel({
                           })
                         }
                       >
-                        Use {money(s.list_amount, currency)}
+                        Use {money(s.list_amount!, currency)}
                       </Button>
                       <Button
                         onClick={() =>
