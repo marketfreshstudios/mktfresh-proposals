@@ -71,7 +71,7 @@ export function PageBreakAction({
       role={menu ? "menuitem" : undefined}
       onMouseDown={menu ? (e) => e.preventDefault() : undefined}
       data-editor-chrome
-      className="formatting-button block-page-action"
+      className={`formatting-button block-page-action ${menu ? "edit-menu-item" : ""}`}
       aria-label={label}
       title={label}
       disabled={index < 0 || actions.content[index]?.type === "page_break"}

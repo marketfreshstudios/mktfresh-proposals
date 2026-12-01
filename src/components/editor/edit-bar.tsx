@@ -1,4 +1,5 @@
 "use client";
+import { ListChecks } from "lucide-react";
 import {
   Children,
   Fragment,
@@ -543,8 +544,13 @@ function BlockEditBar({
             }}
           >
             <BlockActionPresentation.Provider value="menu">
-              <button role="menuitem" onClick={selection.selectMore}>
-                Select more
+              <button
+                role="menuitem"
+                className="edit-menu-item"
+                onClick={selection.selectMore}
+              >
+                <ListChecks size={16} aria-hidden="true" />
+                <span>Select more</span>
               </button>
               {phoneActions && (
                 <div className="studio-phone-block-actions">
