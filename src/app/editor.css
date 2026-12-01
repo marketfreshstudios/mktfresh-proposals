@@ -10383,3 +10383,35 @@ dialog.foundation-sheet.block-style-sheet {
   border-radius: 12px;
   background: #ffffff;
 }
+/* Drag the docked tools panel wider. Its default width is the minimum. */
+.editor-panel-resize {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.editor-panel-resize::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.editor-panel-resize:is(:hover, :focus-visible, [data-dragging])::after {
+  background: var(--focus-ring, var(--ink));
+}
+body:has(.editor-panel-resize[data-dragging]) {
+  cursor: col-resize;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-panel-resize::after {
+    transition: none;
+  }
+}

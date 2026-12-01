@@ -3254,6 +3254,7 @@ function TemplatesStudioContent({
               : templatePanels.right
           }
           mode={templatePanels.phone ? "sheet" : templatePanels.mode}
+          resize={mode === "templates" ? templatePanels.toolsResize : undefined}
           onTab={openTab}
           onToggle={toggleTemplateRight}
           totals=""

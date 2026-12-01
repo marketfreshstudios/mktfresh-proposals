@@ -212,6 +212,72 @@ function moveTabFocus<T extends string>(
     [index]?.focus({ preventScroll: true });
 }
 
+export type PanelResize = {
+  width: number;
+  min: number;
+  max: number;
+  change: (width: number) => void;
+};
+
+/** Drag the docked panel's left edge to widen it. The default width is the minimum. */
+function PanelResizeHandle({
+  resize,
+  label,
+}: {
+  resize: PanelResize;
+  label: string;
+}) {
+  const [dragging, setDragging] = useState(false);
+  const start = useRef({ x: 0, width: 0 });
+  const step = 24;
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${label.toLowerCase()}`}
+      aria-valuemin={resize.min}
+      aria-valuemax={resize.max}
+      aria-valuenow={resize.width}
+      tabIndex={0}
+      title="Drag to resize. Double-click to reset."
+      className="editor-panel-resize"
+      data-dragging={dragging || undefined}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        start.current = { x: event.clientX, width: resize.width };
+        setDragging(true);
+      }}
+      onPointerMove={(event) => {
+        if (!dragging) return;
+        resize.change(start.current.width + (start.current.x - event.clientX));
+      }}
+      onPointerUp={(event) => {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+        setDragging(false);
+      }}
+      onPointerCancel={() => setDragging(false)}
+      onDoubleClick={() => resize.change(resize.min)}
+      onKeyDown={(event) => {
+        const next =
+          event.key === "ArrowLeft"
+            ? resize.width + step
+            : event.key === "ArrowRight"
+              ? resize.width - step
+              : event.key === "Home"
+                ? resize.min
+                : event.key === "End"
+                  ? resize.max
+                  : null;
+        if (next === null) return;
+        event.preventDefault();
+        resize.change(next);
+      }}
+    />
+  );
+}
+
 export function ToolsPanel<T extends string = EditorTab>({
   tab,
   open,
@@ -227,6 +293,7 @@ export function ToolsPanel<T extends string = EditorTab>({
   keepPhoneDock = false,
   actions,
   sheetTitle,
+  resize,
 }: {
   tab: T;
   open: boolean;
@@ -239,6 +306,7 @@ export function ToolsPanel<T extends string = EditorTab>({
   keepPhoneDock?: boolean;
   actions?: ReactNode;
   sheetTitle?: string;
+  resize?: PanelResize;
   onToggle: () => void;
   onCloseComplete?: () => void;
   children: ReactNode;
@@ -408,7 +476,13 @@ export function ToolsPanel<T extends string = EditorTab>({
           aria-hidden={mode !== "docked" && open ? true : undefined}
         >
           {mode === "docked" && open ? (
-            content
+            <>
+              {content}
+              {/* After the panel in tab order: reading order reaches the tabs first. */}
+              {resize && resize.max > resize.min && (
+                <PanelResizeHandle resize={resize} label={label} />
+              )}
+            </>
           ) : (
             <PanelRail
               totals={totals}
