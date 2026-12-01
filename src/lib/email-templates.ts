@@ -193,6 +193,8 @@ export function renderTemplate(
     test?: boolean;
     showPoweredBy?: boolean;
     logo?: string;
+    /** Previews have no client link yet, so they pass the photo inline. */
+    senderPhoto?: string;
     url?: string;
     declineNote?: string;
     billingConfirmation?: BillingCompletion;
@@ -270,10 +272,14 @@ export function renderTemplate(
     sender: p.sender?.display_name ?? s?.owner ?? "Staff",
     senderTitle: t.staff ? undefined : p.sender?.job_title,
     signature: t.staff ? undefined : p.sender?.signature,
-    senderPhoto:
-      !t.staff && p.sender?.photo_path && p.token
-        ? proposalLink(p).replace("/p/", "/api/public/") + "/brand/sender-photo"
-        : undefined,
+    senderPhoto: t.staff
+      ? undefined
+      : options.senderPhoto !== undefined
+        ? options.senderPhoto || undefined
+        : p.sender?.photo_path && p.token
+          ? proposalLink(p).replace("/p/", "/api/public/") +
+            "/brand/sender-photo"
+          : undefined,
     contact: [s?.email, s?.phone, s?.address].filter(Boolean).join(" | "),
     accent: s?.accent_colour ?? "#365c4a",
     fonts: s?.proposal_fonts,

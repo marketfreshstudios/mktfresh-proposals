@@ -47,6 +47,8 @@ export function EmailCanvas({
   buttonEditor,
   caption,
   bodyFrame,
+  title,
+  signatureNote,
 }: {
   html: string;
   renderKey: string;
@@ -57,6 +59,10 @@ export function EmailCanvas({
   buttonEditor: ReactNode;
   caption: string;
   bodyFrame: React.RefObject<HTMLElement | null>;
+  /** Shown in place of the heading when it is the proposal title. */
+  title?: ReactNode;
+  /** Shown under the sender's signature, which is edited in Account. */
+  signatureNote?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null),
     latest = useRef({ html, body, values });
@@ -65,6 +71,8 @@ export function EmailCanvas({
     body: HTMLDivElement;
     button: HTMLSpanElement;
     caption: HTMLParagraphElement;
+    title: HTMLSpanElement | null;
+    signature: HTMLParagraphElement | null;
   } | null>(null);
   const stable = useRef<typeof targets>(null);
   useLayoutEffect(() => {
@@ -88,7 +96,26 @@ export function EmailCanvas({
       body: document.createElement("div"),
       button: document.createElement("span"),
       caption: document.createElement("p"),
+      title: null,
+      signature: null,
     };
+    const signature = wrap.querySelector<HTMLElement>(".email-signature");
+    if (signature) {
+      nodes.signature ??= document.createElement("p");
+      nodes.signature.className = "email-signature-note email-muted";
+      nodes.signature.dataset.editorChrome = "";
+      signature.after(nodes.signature);
+    } else nodes.signature = null;
+    // The heading is the proposal title: show it as a field, like the subject.
+    const heading = wrap.querySelector<HTMLElement>(".email-title");
+    if (
+      heading &&
+      values["proposal.title"] &&
+      heading.textContent?.trim() === values["proposal.title"].trim()
+    ) {
+      nodes.title ??= document.createElement("span");
+      heading.replaceChildren(nodes.title);
+    } else nodes.title = null;
     nodes.body.className = "email-editor-body block-frame";
     nodes.body.dataset.blockId = "email-body";
     nodes.body.setAttribute("data-history-block", "email-body");
@@ -110,7 +137,7 @@ export function EmailCanvas({
     host.current?.replaceChildren(style, wrap);
     stable.current = nodes;
     bodyFrame.current = nodes.body;
-    setTargets(nodes);
+    setTargets({ ...nodes });
     return () => {
       bodyFrame.current = null;
     };
@@ -133,6 +160,10 @@ export function EmailCanvas({
           {createPortal(bodyEditor, targets.body)}
           {createPortal(buttonEditor, targets.button)}
           {createPortal(caption, targets.caption)}
+          {targets.title && title && createPortal(title, targets.title)}
+          {targets.signature &&
+            signatureNote &&
+            createPortal(signatureNote, targets.signature)}
         </>
       )}
     </>

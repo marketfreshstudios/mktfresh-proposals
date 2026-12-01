@@ -65,7 +65,7 @@ test("inline email subject/body keep cursor, marks, fields and explicit saves; r
   const subject = page.getByRole("textbox", { name: "Subject", exact: true }),
     body = page.getByRole("textbox", { name: "Email body", exact: true });
   await expect(page.locator(".email-rendered h1.email-title")).toHaveText(
-    "Your next project",
+    "Proposal title",
   );
   await expect(subject.locator('[data-field="proposal.title"]')).toHaveText(
     "Proposal title",
@@ -158,7 +158,9 @@ test("real renderer values, widths, dark, plain text and self-only test emails",
   const f = await emailEditorFixture(page);
   await page.goto("/studio/emails/proposal_sent");
   await expect(page.locator(".email-rendered .email-cta")).toHaveCount(1);
-  await expect(page.locator(".email-rendered a[href]")).toHaveCount(0);
+  await expect(
+    page.locator(".email-rendered a[href]:not(.email-signature-note a)"),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Show values", exact: true }).click();
   await expect(page.getByLabel("Preview data")).toBeVisible();
   await expect(

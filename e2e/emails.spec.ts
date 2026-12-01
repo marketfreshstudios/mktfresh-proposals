@@ -199,10 +199,13 @@ test("Emails: workspace templates, responsive editor, fixed actions, fields, sel
               ? "Choose a new password"
               : template.key === "question_reply"
                 ? "A reply to your question"
-                : "Your next project",
+                : "Proposal title",
         );
         await expect(frame.locator("a.email-cta")).toHaveCount(1);
-        await expect(frame.locator("a[href]")).toHaveCount(0);
+        // The signature note is editor chrome; the email's own links are inert.
+        await expect(
+          frame.locator("a[href]:not(.email-signature-note a)"),
+        ).toHaveCount(0);
         await expect(
           page.getByRole("textbox", { name: "Primary button label" }),
         ).toHaveValue(template.button_label);

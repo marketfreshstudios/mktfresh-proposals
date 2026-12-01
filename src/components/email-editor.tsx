@@ -503,6 +503,7 @@ function InlineEmailEditor({
           )}
           <div
             className="email-preview-frame"
+            data-editable={editable}
             data-width={width}
             data-values={valuesOn}
           >
@@ -576,6 +577,27 @@ function InlineEmailEditor({
                   />
                 }
                 caption={emailButtonCaption(template.key, template.staff)}
+                signatureNote={
+                  <>
+                    Your email signature |{" "}
+                    <a
+                      href="/account#account-email-signature"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Edit email signature
+                    </a>
+                  </>
+                }
+                title={
+                  valuesOn ? (
+                    values["proposal.title"]
+                  ) : (
+                    <span className="field-chip" data-field="proposal.title">
+                      {emailFields["proposal.title"]}
+                    </span>
+                  )
+                }
               />
             ) : (
               <Skeleton kind="document" label="Preparing email preview…" />
