@@ -342,12 +342,17 @@ it("declined notification includes the client's exact note", async () => {
     "",
     clientActor,
     "Please revisit the timeline & scope.",
+    ["scope"],
   );
   expect(
     declined.jobs
       .filter((j) => j.kind === "email")
-      .some((j) =>
-        String(j.payload.text).includes("Please revisit the timeline & scope."),
+      .some(
+        (j) =>
+          String(j.payload.text).includes(
+            "Please revisit the timeline & scope.",
+          ) &&
+          String(j.payload.text).includes("- It doesn't match what we need"),
       ),
   ).toBe(true);
 });

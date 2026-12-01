@@ -1,3 +1,4 @@
+import { declineSummary } from "./decline-reasons";
 import { jobName } from "./job-presentation";
 import type { Audit } from "./model";
 /** Presentation only: stored event names and the immutable evidence are unchanged. */
@@ -47,7 +48,9 @@ export function eventLabel(
     company_signed: "Company signature applied",
     completed: "Agreement completed",
     pdf_print_recovered: "PDF printer recovered on retry",
-    declined: "Client declined",
+    declined: declineSummary(e.metadata)
+      ? `Client declined | ${declineSummary(e.metadata)}`
+      : "Client declined",
     expired: "Proposal expired",
     downloaded: "Signed copy downloaded",
     reminder_sent: e.metadata.automatic

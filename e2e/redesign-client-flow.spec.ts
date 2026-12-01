@@ -398,9 +398,22 @@ test("client redesign: every responsive state, safe preview and signature retrie
       await expect(
         page.getByRole("button", { name: "Go back", exact: true }),
       ).toBeVisible();
+      const declineButton = page.getByRole("button", {
+        name: "Decline proposal",
+        exact: true,
+      });
+      // A reason is required before the button works.
+      await expect(declineButton).toBeDisabled();
       await page
-        .getByRole("textbox", { name: "Note (optional)", exact: true })
+        .getByRole("checkbox", { name: "The timing isn't right", exact: true })
+        .check();
+      await expect(declineButton).toBeEnabled();
+      await page.getByRole("checkbox", { name: "Other", exact: true }).check();
+      await expect(declineButton).toBeDisabled();
+      await page
+        .getByRole("textbox", { name: "Your reason", exact: true })
         .fill("Our launch moved to next year.");
+      await expect(declineButton).toBeEnabled();
       await capture("decline-confirm", width, theme, "8q");
       await page
         .getByRole("button", { name: "Decline proposal", exact: true })

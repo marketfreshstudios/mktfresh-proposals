@@ -105,19 +105,30 @@ it("decline records the exact optional note and queues a notification to the cho
   const { service, draft, repo } = await setup();
   const p = await service.send(draft.id, actor);
   await expect(
-    service.decline(p.token!, "", clientActor, "x".repeat(2001)),
+    service.decline(p.token!, "", clientActor, "x".repeat(2001), ["timing"]),
   ).rejects.toThrow("2000");
+  // A reason is required, and Other needs the client's words.
+  await expect(service.decline(p.token!, "", clientActor, "")).rejects.toThrow(
+    "Choose at least one reason",
+  );
+  await expect(
+    service.decline(p.token!, "", clientActor, "", ["made_up"]),
+  ).rejects.toThrow("Choose at least one reason");
+  await expect(
+    service.decline(p.token!, "", clientActor, "  ", ["other"]),
+  ).rejects.toThrow("Tell us your reason");
   expect((await repo.get(p.id))!.status).toBe("sent");
   const result = await service.decline(
     p.token!,
     "",
     clientActor,
     "  Our timing changed.  ",
+    ["timing", "price"],
   );
   expect(result.events.at(-1)).toMatchObject({
     type: "declined",
     actor: "client",
-    metadata: { note: "  Our timing changed.  " },
+    metadata: { reasons: ["price", "timing"], note: "  Our timing changed.  " },
   });
   expect(
     result.jobs.some(

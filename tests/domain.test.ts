@@ -135,7 +135,9 @@ describe("proposal lifecycle", () => {
       "password",
     );
     await service.view(p.token!, "correct-password", clientActor);
-    await service.decline(p.token!, "correct-password", clientActor);
+    await service.decline(p.token!, "correct-password", clientActor, "", [
+      "timing",
+    ]);
     await expect(service.byToken(p.token!, "correct-password")).rejects.toThrow(
       "unavailable",
     );

@@ -1,3 +1,4 @@
+import { declineReasonIds, declineReasonLabels } from "./decline-reasons";
 import { proposalTitle } from "./presentation";
 import { businessState, businessStateError } from "./business-state";
 import { quoteChangesPageContent } from "./oiot";
@@ -152,10 +153,20 @@ export function queue(
     });
 }
 export function notify(p: Proposal, type: string) {
-  const declineNote =
+  const declined =
     type === "declined"
-      ? p.events.findLast((e) => e.type === "declined")?.metadata.note
+      ? p.events.findLast((e) => e.type === "declined")?.metadata
       : undefined;
+  const declineNote = declined
+    ? [
+        declineReasonLabels(declined.reasons)
+          .map((r) => `- ${r}`)
+          .join("\n"),
+        typeof declined.note === "string" ? declined.note : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+    : undefined;
   for (const to of staffRecipients(p))
     queue(p, "email", "notify:" + type + ":" + p.events.length + ":" + to, {
       to,
@@ -1394,7 +1405,13 @@ export class ProposalService {
       notify(p, role === "client" ? "signed" : "completed");
     });
   }
-  async decline(token: string, password: string, actor: Actor, note = "") {
+  async decline(
+    token: string,
+    password: string,
+    actor: Actor,
+    note = "",
+    reasons: string[] = [],
+  ) {
     check(
       !actor.actor.startsWith("ai:"),
       "AI assistants cannot decline proposals",
@@ -1403,6 +1420,16 @@ export class ProposalService {
     check(
       typeof note === "string" && note.length <= 2000,
       "Note must be at most 2000 characters",
+    );
+    // A reason is required; "Other" needs the client's own words.
+    const picked = declineReasonIds.filter((id) => reasons.includes(id));
+    check(
+      picked.length === new Set(reasons).size && picked.length > 0,
+      "Choose at least one reason",
+    );
+    check(
+      !picked.includes("other") || note.trim().length > 0,
+      "Tell us your reason",
     );
     const p = await this.byToken(token, password);
     return mutate(this.repo, p.id, (p) => {
@@ -1413,7 +1440,10 @@ export class ProposalService {
         409,
       );
       p.status = "declined";
-      event(p, "declined", actor, note ? { note } : {});
+      event(p, "declined", actor, {
+        reasons: picked,
+        ...(note ? { note } : {}),
+      });
       notify(p, "declined");
     });
   }

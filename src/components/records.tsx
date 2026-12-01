@@ -1,4 +1,5 @@
 "use client";
+import { declineSummary } from "../lib/decline-reasons";
 import { NewLink, useReadOnly } from "./workspace-plan";
 import { ToastSurface } from "./toast-surface";
 import { timelineEvents, emailEventTypes } from "../lib/timeline";
@@ -3013,7 +3014,7 @@ export function RecordV4({
       eyebrow: `Declined by ${FirstName}`,
       title: `${FirstName} decided not to go ahead.`,
       detail: outcome
-        ? `Declined ${shortDate(outcome.created_at)}${declineReason ? ` with a note: “${declineReason}”` : "."}`
+        ? `Declined ${shortDate(outcome.created_at)}${declineSummary(outcome.metadata) ? `. ${declineSummary(outcome.metadata)}` : "."}`
         : "The client link is closed.",
       actions: [
         duplicate("Duplicate as new draft"),

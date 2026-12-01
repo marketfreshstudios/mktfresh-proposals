@@ -324,7 +324,9 @@ it("reminders distinguish unopened/viewed at delivery and all client/staff lifec
 it("declined staff email includes the exact escaped client note and uses the staff record action", async () => {
   const { service, repo, draft } = await setup();
   let p = await service.send(draft.id, staff);
-  await service.decline(p.token!, "", clientActor, "Please <wait> & call me.");
+  await service.decline(p.token!, "", clientActor, "Please <wait> & call me.", [
+    "other",
+  ]);
   p = (await repo.get(p.id))!;
   const j = p.jobs.find((j) => j.id.includes(":notify:declined:"))!,
     r = await prepareEmail(repo, p, j);

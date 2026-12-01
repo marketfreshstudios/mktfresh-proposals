@@ -1108,11 +1108,20 @@ async function handleRoute(
       }
       if (method === "POST" && action === "decline") {
         const input = z
-          .object({ note: z.string().max(2000).optional() })
+          .object({
+            note: z.string().max(2000).optional(),
+            reasons: z.array(z.string().max(40)).max(10).optional(),
+          })
           .parse(await body(req));
         return json(
           clientResult(
-            await rt.service.decline(token, password, actor(req), input.note),
+            await rt.service.decline(
+              token,
+              password,
+              actor(req),
+              input.note,
+              input.reasons,
+            ),
           ),
         );
       }
