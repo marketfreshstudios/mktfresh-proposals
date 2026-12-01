@@ -5,6 +5,7 @@ import { proposalOwnerId } from "./proposal-owner";
 import { SupabaseRepository, type Repository } from "./repository";
 import type { Storage } from "./storage";
 import {
+  defaultEmailSignature,
   staffName,
   type AccountNotification,
   type StaffAccount,
@@ -56,6 +57,7 @@ function accountView(saved: SavedAccount | null, name: string): StaffAccount {
   return {
     ...accountNames(saved, name),
     job_title: saved?.job_title ?? "",
+    email_signature: saved?.email_signature ?? "",
     phone: saved?.phone ?? "",
     theme: saved?.theme ?? null,
     timezone: saved?.timezone ?? null,
@@ -87,8 +89,36 @@ export async function staffProfileForProposal(repo: Repository, id: string) {
   if (!saved) return {};
   return {
     ...(saved.job_title ? { job_title: saved.job_title } : {}),
+    ...(saved.email_signature
+      ? { email_signature: saved.email_signature }
+      : {}),
     ...(saved.phone ? { phone: saved.phone } : {}),
     ...(saved.photo_path ? { photo_path: saved.photo_path } : {}),
+  };
+}
+
+/** Profile details copied onto a proposal's sender, with the email signature
+ * (the person's own, or one built from their profile). */
+export async function senderProfile(
+  repo: Repository,
+  person: { user_id: string; display_name: string; email: string },
+  company: string,
+) {
+  const { email_signature, ...profile } = await staffProfileForProposal(
+    repo,
+    person.user_id,
+  );
+  return {
+    ...profile,
+    signature:
+      email_signature ||
+      defaultEmailSignature({
+        name: person.display_name,
+        title: profile.job_title,
+        company,
+        phone: profile.phone,
+        email: person.email,
+      }),
   };
 }
 

@@ -28,6 +28,7 @@ test("account pages save edits, keep alerts scoped, and follow R22 at 1440, 768 
     first_name: "Alex",
     last_name: "Morgan",
     job_title: "Owner",
+    email_signature: "",
     phone: "(305) 555-0142",
     timezone: "America/New_York",
     date_format: "medium",

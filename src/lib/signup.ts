@@ -83,9 +83,7 @@ export type SignupDeps = {
   ): Promise<"reserved" | "address_taken" | "member">;
   link(email: string): Promise<string>;
   /** The person's unexpired signup hold, if any. */
-  pending(
-    user: string,
-  ): Promise<{
+  pending(user: string): Promise<{
     slug: string;
     business_name: string;
     display_name: string;

@@ -61,7 +61,11 @@ it("all client and read-only staff defaults render one primary action, automatic
       );
       expect(r.text).not.toContain(settings.phone);
     } else {
-      expect(r.text).toContain("Sent by Alex Morgan at Example Studio");
+      expect(r.text).toMatch(
+        p.sender?.signature
+          ? /Alex Morgan/
+          : /Sent by Alex Morgan at Example Studio/,
+      );
       expect(r.text).toContain(settings.phone);
     }
     expect(r.text).not.toContain("·");
@@ -423,4 +427,34 @@ it("workspace logo previews use stored bytes, retain brand accent and fall back 
   expect(fallback.result.html).toContain("/favicon-16.png");
   expect(fallback.result.html).toContain("Powered by Yeswell");
   expect(fallback.result.html).toContain("Example Studio</p>");
+});
+
+it("puts the sender's signature under the note, not in the team footer", async () => {
+  const { emailLayout } = await import("../src/lib/email-layout");
+  const base = {
+    title: "Proposal",
+    bodyHtml: "<p>Hi Sam,</p>",
+    bodyText: "Hi Sam,",
+    button: { label: "View proposal", url: "https://example.test/p/x" },
+    workspace: "Example Studio",
+    sender: "Alex Morgan",
+    senderTitle: "Owner",
+    contact: "hello@example.test",
+    accent: "#365c4a",
+  };
+  const signed = emailLayout({
+    ...base,
+    signature: "Alex Morgan\nOwner | Example Studio\n<b>555</b>",
+  });
+  expect(signed.html).toContain('class="email-signature"');
+  expect(signed.html).toContain("&lt;b&gt;555&lt;/b&gt;");
+  expect(signed.html.indexOf('class="email-signature"')).toBeLessThan(
+    signed.html.indexOf('class="email-cta"'),
+  );
+  expect(signed.html).not.toContain("Sent by Alex Morgan");
+  expect(signed.text).toContain("Owner | Example Studio");
+  const team = emailLayout({ ...base, staff: true, signature: "Alex" });
+  expect(team.html).not.toContain("email-signature");
+  const plain = emailLayout(base);
+  expect(plain.html).toContain("Sent by Alex Morgan at Example Studio");
 });

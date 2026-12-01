@@ -71,6 +71,7 @@ import {
 } from "./editor/tools-panel";
 import { SectionsPanel } from "./editor/sections-panel";
 import { ReadOnlyRegion } from "./editor/read-only-region";
+import { SendEmailPreview } from "./send-email-preview";
 import {
   EditorLockNotice,
   editorSessionFor,
@@ -1506,6 +1507,14 @@ function QuoteEditorContent({
               <a href="/studio/emails/proposal_sent">Proposal sent email</a>.
               Edits here apply only to this send.
             </p>
+            {emailLoaded && (
+              <SendEmailPreview
+                proposalId={p.id}
+                subject={emailSubject}
+                note={note}
+                sender={sender}
+              />
+            )}
           </>
         )}
       </PanelCard>

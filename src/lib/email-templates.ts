@@ -268,6 +268,7 @@ export function renderTemplate(
     workspace: s?.company_name ?? "Workspace",
     sender: p.sender?.display_name ?? s?.owner ?? "Staff",
     senderTitle: t.staff ? undefined : p.sender?.job_title,
+    signature: t.staff ? undefined : p.sender?.signature,
     senderPhoto:
       !t.staff && p.sender?.photo_path && p.token
         ? proposalLink(p).replace("/p/", "/api/public/") + "/brand/sender-photo"

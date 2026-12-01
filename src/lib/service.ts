@@ -83,7 +83,7 @@ import {
   staffFromAddress,
   staffRecipients,
 } from "./email-identity";
-import { staffProfileForProposal } from "./staff-account";
+import { senderProfile } from "./staff-account";
 import { companySignature } from "./company-signatory";
 import { PlaybookDraftSchema } from "./playbook";
 import type { WorkspaceSettings } from "./workspace";
@@ -875,7 +875,7 @@ export class ProposalService {
       ...(domain ? {} : { via_yeswell: true }),
       company_name: settings.company_name,
       sending_domain: domain,
-      ...(await staffProfileForProposal(this.repo, selected.user_id)),
+      ...(await senderProfile(this.repo, selected, settings.company_name)),
     };
     const mailTemplate =
       delivery === "email"

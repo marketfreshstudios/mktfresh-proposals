@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   accountNotifications,
+  defaultEmailSignature,
+  staffName,
   accountSections,
   staffDateFormats,
   staffInitials,
@@ -308,7 +310,7 @@ function Profile({
           label="Job title"
           field="job_title"
           autocomplete="organization-title"
-          hint="Shown under your name in proposal emails."
+          hint="Part of your default email signature."
         />
         <ProfileField
           label="Phone"
@@ -317,6 +319,7 @@ function Profile({
           hint="Shown to clients on dead-end pages so they can reach you."
         />
       </div>
+      <SignatureField email={email} />
       <div className="account-fact account-email">
         <div>
           <strong>Email</strong>
@@ -342,6 +345,56 @@ function fileData(file: File) {
     reader.onerror = () => reject(new Error("Could not read this file."));
     reader.readAsDataURL(file);
   });
+}
+/** Owner, 30 Nov: a signature under the note in every client email. */
+function SignatureField({ email }: { email: string }) {
+  const { account, save } = useStaffAccount()!;
+  const current = account!.email_signature;
+  const [value, setValue] = useState(current);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setValue(current);
+  }, [current]);
+  const fallback = defaultEmailSignature({
+    name: staffName(account!.first_name, account!.last_name),
+    title: account!.job_title,
+    phone: account!.phone,
+    email,
+  });
+  return (
+    <div className="field account-signature">
+      <label htmlFor="account-email-signature">Email signature</label>
+      <textarea
+        id="account-email-signature"
+        rows={4}
+        maxLength={600}
+        value={value}
+        placeholder={fallback}
+        aria-invalid={!!error}
+        aria-describedby="account-signature-hint"
+        onChange={(e) => {
+          setValue(e.target.value);
+          setError("");
+        }}
+        onBlur={() => {
+          if (value.trim() === current) return;
+          void save({ email_signature: value.trim() }).catch((error: Error) =>
+            setError(error.message),
+          );
+        }}
+      />
+      {error ? (
+        <span className="account-error" role="alert">
+          {error}
+        </span>
+      ) : (
+        <small id="account-signature-hint">
+          Shown under your note in emails to clients. Leave it blank to use your
+          name, title, company, phone and email.
+        </small>
+      )}
+    </div>
+  );
 }
 function ProfileField({
   label,
