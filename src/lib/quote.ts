@@ -12,7 +12,12 @@ import {
 import { businessState, businessStateError } from "./business-state";
 import { authoringErrors } from "./authoring-guidance";
 import { BillingLineSchema, type Item, type Proposal } from "./model";
-import { quoteSublines, cloneQuote, validateItems } from "./quote-model";
+import {
+  quoteSublines,
+  cloneQuote,
+  validateItems,
+  listPriceDiffers,
+} from "./quote-model";
 import {
   validateQuoteConditions,
   choiceRequired,
@@ -181,8 +186,7 @@ export function readiness(
     for (const s of i.sublines)
       if (
         (i.ai_entered || p.ai_unreviewed) &&
-        s.list_amount !== null &&
-        s.amount !== s.list_amount &&
+        listPriceDiffers(s) &&
         !i.price_review?.[s.id]
       )
         errors.push(`${i.name}: review AI price with Use list price or Keep`);
@@ -244,8 +248,12 @@ export function readiness(
     }
     if (item && !item.active && !item.legacy)
       errors.push(`${l.name}: inactive product`);
-    if (l.list_amount !== null && l.amount !== l.list_amount)
-      warnings.push(`${l.name}: amount differs from list`);
+    if (listPriceDiffers(l))
+      warnings.push(
+        l.list_floor
+          ? `${l.name}: below the lowest price`
+          : `${l.name}: amount differs from list`,
+      );
     if (!l.pricing_item_id)
       warnings.push(`${l.name}: custom — check scope and price`);
     if (

@@ -2616,3 +2616,11 @@
   align-items: center;
   gap: 12px;
 }
+
+/* Owner, 30 Nov: the add button sits a normal section gap below the table. */
+.studio-products-layout .studio-products-add {
+  margin-top: 24px;
+}
+.studio-variable-price {
+  grid-column: 1 / -1;
+}

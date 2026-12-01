@@ -38,6 +38,8 @@ export const SublineSchema = z.object({
   label: z.string().max(200).optional(),
   amount: cents,
   list_amount: cents.nullable().default(null),
+  /** The product's price varies by proposal; list_amount is its lowest price. */
+  list_floor: z.literal(true).optional(),
   interval: z.enum(["one_time", "month", "year"]),
   qty: z.number().int().min(1).max(10000),
   stripe_lookup_key: z.string().nullable().default(null),
@@ -68,6 +70,8 @@ export const ItemSchema = z.object({
   qbo_item_ref: z.string().nullable().default(null),
   active: z.boolean().default(true),
   legacy: z.boolean().default(false),
+  /** Owner, 30 Nov: the price is set per proposal; amount is the lowest price. */
+  variable_price: z.boolean().default(false),
   min_term_months: z.number().int().positive().nullable().default(null),
   schedule: ScheduleSchema.nullable().default(null),
   plan_terms: z
@@ -161,10 +165,12 @@ export const BillingLineSchema = ItemSchema.omit({
   active: true,
   legacy: true,
   sku: true,
+  variable_price: true,
 }).extend({
   pricing_item_id: z.string().uuid().nullable().default(null),
   custom_family_id: z.string().uuid().nullable().default(null),
   list_amount: cents.nullable().default(null),
+  list_floor: z.literal(true).optional(),
   group: z.string().max(200).nullable().default(null),
   qty: z.number().int().min(1).max(10000),
   optional: z.boolean(),

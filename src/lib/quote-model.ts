@@ -134,6 +134,7 @@ export function quoteSublines(
         description: [i.description, s.label].filter(Boolean).join(" | "),
         amount: s.amount,
         list_amount: s.list_amount,
+        ...(s.list_floor ? { list_floor: true as const } : {}),
         qty: s.qty,
         interval: s.interval,
         stripe_lookup_key: s.stripe_lookup_key,
@@ -200,12 +201,14 @@ export function catalogQuoteItem(
           ...s,
           id: subIds[n] ?? s.id,
           list_amount: s.amount,
+          ...(item.variable_price ? { list_floor: true as const } : {}),
         }))
       : [
           {
             id: subIds[0] ?? id,
             amount: item.amount,
             list_amount: item.amount,
+            ...(item.variable_price ? { list_floor: true as const } : {}),
             interval: item.interval,
             qty: 1,
             stripe_lookup_key: item.stripe_lookup_key,
@@ -337,8 +340,24 @@ export function prepareQuote(
         const list =
           preset?.amount ??
           (item?.interval === s.interval ? item.amount : s.list_amount);
-        return { ...s, list_amount: list ?? null };
+        const { list_floor: _floor, ...line } = s;
+        return {
+          ...line,
+          list_amount: list ?? null,
+          ...(item?.variable_price ? { list_floor: true as const } : {}),
+        };
       }),
     };
   });
+}
+
+/** A price needs a second look: a fixed product whose amount differs from
+ * its list price, or a variable-price product below its lowest price. */
+export function listPriceDiffers(s: {
+  amount: number;
+  list_amount: number | null;
+  list_floor?: true;
+}) {
+  if (s.list_amount === null) return false;
+  return s.list_floor ? s.amount < s.list_amount : s.amount !== s.list_amount;
 }
