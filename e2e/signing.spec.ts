@@ -218,7 +218,9 @@ test("full headless flow through the client interface, both PDFs, billing, downl
       r.request().method() === "POST" &&
       new URL(r.url()).pathname === `/api/proposals/${p.id}/send`,
   );
-  await page.getByRole("button", { name: "Send to Jane", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Send proposal", exact: true })
+    .click();
   const sent = await sentResponse;
   expect(sent.status()).toBe(200);
   await expect(page).toHaveURL(new RegExp(`/proposals/${p.id}$`));

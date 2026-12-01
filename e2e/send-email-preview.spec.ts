@@ -46,6 +46,18 @@ test("the Send panel shows the email exactly as the client gets it, with the sig
     "Alex Morgan",
   );
   await expect(preview.locator(".email-cta")).toHaveText("View proposal");
+  await expect(
+    page.getByRole("link", { name: "Edit Send proposal email template" }),
+  ).toHaveAttribute("href", "/studio/emails/proposal_sent");
+  await expect(
+    page.getByRole("link", { name: "Edit email signature" }),
+  ).toHaveAttribute("href", "/account#account-email-signature");
+  // Even in dark mode, the preview shows the light email.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(preview.locator(".email-card").first()).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
   expect(bodies.at(-1)).toMatchObject({
     proposal_id: f.draft.id,
     sender_id: staff.actor.slice(6),

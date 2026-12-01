@@ -361,7 +361,9 @@ test("Emails: workspace templates, responsive editor, fixed actions, fields, sel
   await page
     .getByRole("textbox", { name: "Note", exact: true })
     .fill("This is my per-send note.");
-  await page.getByRole("button", { name: "Send to Jane", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Send proposal", exact: true })
+    .click();
   await expect.poll(() => current.status).toBe("sent");
   await page.waitForURL(
     (url) => url.pathname === `/proposals/${current.id}` && !url.search,

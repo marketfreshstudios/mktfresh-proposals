@@ -1518,10 +1518,23 @@ function QuoteEditorContent({
                 <p role="status">Loading email template…</p>
               )}
             </div>
-            <p className="muted">
-              Subject and note start from your{" "}
-              <a href="/studio/emails/proposal_sent">Proposal sent email</a>.
-              Edits here apply only to this send.
+            <p className="send-email-links">
+              <a
+                className="text-link"
+                href="/studio/emails/proposal_sent"
+                target="_blank"
+                rel="noopener"
+              >
+                Edit Send proposal email template
+              </a>
+              <a
+                className="text-link"
+                href="/account#account-email-signature"
+                target="_blank"
+                rel="noopener"
+              >
+                Edit email signature
+              </a>
             </p>
             {emailLoaded && (
               <SendEmailPreview
@@ -1577,21 +1590,8 @@ function QuoteEditorContent({
         </small>
       </PanelCard>
       <footer className="send-panel-footer">
-        <div className="send-card-preview">
-          <Button
-            onClick={async () => {
-              if (await save())
-                window.open(`/p/${p.id}?preview=1`, "_blank", "noopener");
-            }}
-          >
-            Preview as client
-          </Button>
-        </div>
         <div className="send-action-card">
           <div>
-            <strong>
-              {delivery === "manual" ? "Manual delivery" : "Send proposal"}
-            </strong>
             <p
               className="send-blocked-reason"
               id="proposal-send-reason"
@@ -1616,9 +1616,7 @@ function QuoteEditorContent({
             busy={sending}
             onClick={() => void sendProposal()}
           >
-            {delivery === "manual"
-              ? "Publish client link"
-              : `Send to ${p.client.first_name || "client"}`}
+            {delivery === "manual" ? "Publish client link" : "Send proposal"}
           </Button>
         </div>
       </footer>

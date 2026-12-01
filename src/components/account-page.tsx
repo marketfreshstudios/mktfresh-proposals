@@ -355,6 +355,13 @@ function SignatureField({ email }: { email: string }) {
   useEffect(() => {
     setValue(current);
   }, [current]);
+  // The Send panel links here with #account-email-signature.
+  useEffect(() => {
+    if (location.hash !== "#account-email-signature") return;
+    const field = document.getElementById("account-email-signature");
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  }, []);
   const fallback = defaultEmailSignature({
     name: staffName(account!.first_name, account!.last_name),
     title: account!.job_title,

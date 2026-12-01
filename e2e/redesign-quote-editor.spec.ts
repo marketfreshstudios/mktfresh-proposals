@@ -326,7 +326,9 @@ test("Quote model editor: responsive sections, prices, alternatives, keyboard, r
   await page
     .getByRole("textbox", { name: "Note", exact: true })
     .fill("Please review the scope and your choices.");
-  await page.getByRole("button", { name: "Send to Jane", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Send proposal", exact: true })
+    .click();
   await expect.poll(() => active.status).toBe("sent");
   // Sending reloads the same address into the record. Wait for that navigation
   // before opening the client link, so two navigations cannot race on CI.
