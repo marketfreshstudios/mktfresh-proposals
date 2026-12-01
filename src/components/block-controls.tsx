@@ -1,4 +1,18 @@
 "use client";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookmarkPlus,
+  ClipboardPaste,
+  Columns2,
+  CopyPlus,
+  Paintbrush,
+  Palette,
+  ScrollText,
+  Settings2,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import { ToastSurface } from "./toast-surface";
 export { ToastSurface };
 import { DialogActions } from "./dialog-actions";
@@ -521,6 +535,20 @@ export function EditorControlConfig({
   }, [compact, compactPhone, JSON.stringify(map), !!onField, locked]);
   return null;
 }
+/** Every item in the block menu carries an icon (owner, 30 Nov). */
+function menuIconFor(label: string): LucideIcon {
+  if (/^move up/i.test(label)) return ArrowUp;
+  if (/^move down/i.test(label)) return ArrowDown;
+  if (/duplicate/i.test(label)) return CopyPlus;
+  if (/^copy style/i.test(label)) return Paintbrush;
+  if (/^paste style/i.test(label)) return ClipboardPaste;
+  if (/style/i.test(label)) return Palette;
+  if (/unwrap/i.test(label)) return Columns2;
+  if (/remove|delete/i.test(label)) return Trash2;
+  if (/save|reuse|saved block/i.test(label)) return BookmarkPlus;
+  if (/clause/i.test(label)) return ScrollText;
+  return Settings2;
+}
 export function BlockAction({
   children,
   variant: _variant,
@@ -557,7 +585,7 @@ export function BlockAction({
       {...props}
       type="button"
       data-editor-chrome
-      className={`block-action ${/delete/i.test(label) ? "edit-delete" : ""} ${presentation === "bar" && /settings/i.test(label) ? "edit-settings" : ""}`}
+      className={`block-action ${presentation === "menu" && menuLabel ? "edit-menu-item" : ""} ${/delete/i.test(label) ? "edit-delete" : ""} ${presentation === "bar" && /settings/i.test(label) ? "edit-settings" : ""}`}
       role={presentation === "menu" ? "menuitem" : undefined}
       onMouseDown={presentation ? (e) => e.preventDefault() : props.onMouseDown}
       aria-label={label}
@@ -567,7 +595,13 @@ export function BlockAction({
       }}
     >
       {presentation === "menu" && menuLabel ? (
-        label
+        <>
+          {(() => {
+            const MenuIcon = menuIconFor(label);
+            return <MenuIcon size={16} aria-hidden="true" />;
+          })()}
+          <span>{label}</span>
+        </>
       ) : presentation === "bar" && /settings/i.test(label) ? (
         <span className="edit-settings-label">Settings</span>
       ) : presentation && icon === "floppy-disk" ? (
@@ -875,7 +909,7 @@ export function BlockFrame({
                             menuLabel
                             onClick={() => setShowAppearance(true)}
                           >
-                            Block style
+                            Edit block style
                           </BlockAction>
                         </>
                       )}

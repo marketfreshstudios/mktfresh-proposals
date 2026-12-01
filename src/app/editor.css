@@ -10345,3 +10345,23 @@ dialog.foundation-sheet.block-style-sheet {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* Block menu items: icon, then label, left-aligned (owner, 30 Nov). */
+.edit-dark-menu.edit-dark-menu .edit-menu-item.edit-menu-item {
+  /* Shared menu rows spread label and icon apart; keep them together. */
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  text-align: left;
+}
+.edit-dark-menu.edit-dark-menu .edit-menu-item > :is(svg, span) {
+  position: static;
+  flex: none;
+  margin: 0;
+  width: auto;
+  height: auto;
+}
+.edit-dark-menu.edit-dark-menu .edit-menu-item > svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.8;
+}
