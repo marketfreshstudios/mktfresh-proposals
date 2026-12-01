@@ -477,10 +477,11 @@ export function ToolsPanel<T extends string = EditorTab>({
         >
           {mode === "docked" && open ? (
             <>
+              {content}
+              {/* After the panel in tab order: reading order reaches the tabs first. */}
               {resize && resize.max > resize.min && (
                 <PanelResizeHandle resize={resize} label={label} />
               )}
-              {content}
             </>
           ) : (
             <PanelRail
