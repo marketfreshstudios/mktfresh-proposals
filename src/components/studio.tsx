@@ -3769,7 +3769,7 @@ export function ConnectionsStudio({
     },
     {
       id: "imports",
-      name: "Import from Proposify",
+      name: "Import proposals",
       state: missing.length
         ? "PDFs need attention"
         : imports.length
@@ -3868,7 +3868,7 @@ export function ConnectionsStudio({
             {
               label: "Import",
               value: imports.length ? "Imported" : "Ready to import",
-              detail: "From Proposify PDFs or a CSV export",
+              detail: "From PDFs or a CSV export",
             },
             {
               label: "Proposals",
@@ -3900,7 +3900,7 @@ export function ConnectionsStudio({
                   {
                     title: "Import proposals",
                     detail:
-                      "Use Import on the Proposals screen to add Proposify PDFs, a CSV export, or both.",
+                      "Use Import on the Proposals screen to add PDFs, a CSV export, or both.",
                     icon: Archive,
                   },
                   {

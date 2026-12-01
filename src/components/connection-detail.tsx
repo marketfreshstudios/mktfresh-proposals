@@ -113,8 +113,8 @@ export const connectionDetails = {
       "Read reference data and draft proposals. A person always reviews and sends.",
   },
   imports: {
-    name: "Import from Proposify",
-    mark: "P",
+    name: "Import proposals",
+    mark: "I",
     subtitle:
       "Past proposals are kept as read-only PDFs linked to their clients.",
     actions: (

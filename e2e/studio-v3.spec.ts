@@ -1181,7 +1181,7 @@ for (const width of [1440, 768, 375]) {
       );
       await page.goto("/studio/connections?view=imports");
       await audit(
-        "Proposify import",
+        "Imports",
         ".studio-import-summary",
         "studio-import-1440",
       );

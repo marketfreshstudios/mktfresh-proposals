@@ -4,7 +4,7 @@ import { FileText, Sheet, Upload } from "lucide-react";
 import { api, Banner, Button } from "./ui";
 import { Select } from "./form-controls";
 
-/** Import proposals made in Proposify from their PDFs, a CSV export, or both. */
+/** Import past proposals from PDFs, a CSV export, or both. */
 
 type Outcome = "signed" | "declined" | "not_signed" | "unknown";
 type Row = {
@@ -59,7 +59,7 @@ const csvFields: [CsvField, string][] = [
   ["date", "Date"],
   ["status", "Status"],
   ["signed_at", "Signed date"],
-  ["proposify_id", "Proposify ID"],
+  ["proposify_id", "Original ID"],
 ];
 const outcomes: [Outcome, string][] = [
   ["signed", "Signed"],
@@ -171,7 +171,7 @@ export function ProposalImport() {
     setRows((all) => {
       const pdfRows = all.filter((r) => r.source === "pdf");
       const fresh = rowsFromCsv(preview);
-      // A PDF joins its CSV row by Proposify ID or by title.
+      // A PDF joins its CSV row by its original ID or by title.
       const unmatched: Row[] = [];
       for (const pdf of pdfRows) {
         const match = fresh.find(
@@ -382,11 +382,11 @@ export function ProposalImport() {
         }}
       >
         <Upload size={28} aria-hidden="true" />
-        <h2 className="t-card-title">Add Proposify PDFs or a CSV export</h2>
+        <h2 className="t-card-title">Add proposal PDFs or a CSV export</h2>
         <p className="muted">
           Drop files here. Each PDF becomes an archived proposal with its
           original attached. A CSV fills in the details, and PDFs with the same
-          title or Proposify ID attach to their row.
+          title or ID attach to their row.
         </p>
         <input
           ref={input}
@@ -404,17 +404,17 @@ export function ProposalImport() {
         </Button>
       </section>
       <details className="import-help">
-        <summary>Where do I get these files from Proposify?</summary>
+        <summary>Where do I get these files?</summary>
         <div className="stack">
           <p>
             <FileText size={16} aria-hidden="true" /> <strong>PDFs:</strong>{" "}
-            open a proposal in Proposify and download it as a PDF. Signed
-            proposals include the signature page.
+            download each proposal as a PDF from the tool you used before. For
+            signed proposals, include the signature page.
           </p>
           <p>
-            <Sheet size={16} aria-hidden="true" /> <strong>CSV:</strong> in
-            Proposify, open Metrics, then Reporting, and export the report as a
-            CSV. If your plan doesn't include reports, PDFs alone work.
+            <Sheet size={16} aria-hidden="true" /> <strong>CSV:</strong> most
+            proposal tools can export a list of proposals. In Proposify, open
+            Metrics, then Reporting, and export the report. PDFs alone work too.
           </p>
         </div>
       </details>

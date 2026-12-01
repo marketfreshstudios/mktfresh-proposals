@@ -491,7 +491,7 @@ test("staff routes show their heading and static controls before data arrives", 
     { url: "/studio/connections?view=assistants", heading: "AI assistants" },
     {
       url: "/studio/connections?view=imports",
-      heading: "Import from Proposify",
+      heading: "Import proposals",
       control: "View imported proposals",
     },
   ];
