@@ -94,6 +94,15 @@ test("From lists the workspace team, defaults to the current user and submits a 
       await page.screenshot({
         path: "docs/screenshots/send-cc/send-panel-1440.png",
       });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page
+        .locator(".send-action-card")
+        .filter({ visible: true })
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: "docs/screenshots/send-cc/send-panel-bottom-dark-1440.png",
+      });
+      await page.emulateMedia({ colorScheme: "light" });
     }
     await page.getByText("Link settings", { exact: true }).click();
     await page
@@ -108,7 +117,9 @@ test("From lists the workspace team, defaults to the current user and submits a 
   await page
     .getByRole("textbox", { name: "CC", exact: true })
     .fill("ops@acme.test, lee@acme.test");
-  await page.getByRole("button", { name: "Send to Jane", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Send proposal", exact: true })
+    .click();
   await expect.poll(() => p.sender?.email).toBe("franz@example.test");
   expect(p.jobs.find((j) => j.id.includes(":send:"))!.payload.cc).toEqual([
     "ops@acme.test",

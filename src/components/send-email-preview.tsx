@@ -55,8 +55,8 @@ export function SendEmailPreview({
           ref={frame}
           title="Email preview"
           sandbox="allow-same-origin"
-          srcDoc={html}
-          style={{ height }}
+          srcDoc={lightOnly(html)}
+          style={{ height, colorScheme: "light" }}
           onLoad={() => {
             const doc = frame.current?.contentDocument;
             if (!doc) return;
@@ -72,4 +72,9 @@ export function SendEmailPreview({
       )}
     </section>
   );
+}
+
+/** The Send preview always shows the light email, even when the app is dark. */
+function lightOnly(html: string) {
+  return html.replaceAll("@media(prefers-color-scheme:dark)", "@media not all");
 }

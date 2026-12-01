@@ -359,7 +359,7 @@ test("Fields, Styles, Send and headingless Sections match the measured panel hie
     panel.getByRole("textbox", { name: "Subject", exact: true }),
   ).toHaveCSS("height", "38px");
   await expect(
-    panel.getByRole("button", { name: "Send to Jane", exact: true }),
+    panel.getByRole("button", { name: "Send proposal", exact: true }),
   ).toHaveCSS("background-color", "rgb(180, 83, 42)");
   const minimumBorder = await cssColorToken(panel, "--border-control");
   const darkBorders = await panel

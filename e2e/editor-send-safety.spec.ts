@@ -84,7 +84,7 @@ for (const scenario of [
       );
       // Do not wait for the review checkbox to disappear or for autosave to finish.
       await page
-        .getByRole("button", { name: "Send to Jane", exact: true })
+        .getByRole("button", { name: "Send proposal", exact: true })
         .click();
       if (scenario === "autosave already in flight") {
         expect(reviewedRevision).toBe(0);
@@ -141,7 +141,9 @@ test("Send retains the 409 protection for another session's edit after review", 
       r.request().method() === "POST" &&
       new URL(r.url()).pathname === `/api/proposals/${f.draft.id}/send`,
   );
-  await page.getByRole("button", { name: "Send to Jane", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Send proposal", exact: true })
+    .click();
   const rejected = await response;
   expect(rejected.request().postDataJSON().revision).toBe(reviewedRevision);
   expect(rejected.status()).toBe(409);
@@ -231,7 +233,7 @@ test("review acknowledgement toggles once on a concurrent-edit 409 and resets fo
   await expect(checkbox).not.toBeChecked();
   await expect(checkbox).toBeEnabled();
   await expect(
-    page.getByRole("button", { name: "Send to Jane", exact: true }),
+    page.getByRole("button", { name: "Send proposal", exact: true }),
   ).toBeDisabled();
   const accepted = page.waitForResponse(
     (r) => new URL(r.url()).pathname === `/api/proposals/${f.draft.id}/review`,

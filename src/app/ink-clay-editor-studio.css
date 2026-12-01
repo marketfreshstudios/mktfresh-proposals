@@ -135,6 +135,27 @@
 .ink-clay .send-action-card > div:first-child {
   flex: 1 1 120px;
 }
+/* No label beside the button (owner, 1 Dec). The reason only shows when
+   sending is blocked; otherwise its live region stays out of the layout. */
+.ink-clay .send-action-card {
+  position: relative;
+}
+.ink-clay
+  .send-action-card
+  > div:first-child:has(> .send-blocked-reason:empty) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ink-clay .send-action-card > .button-wrap {
+  flex: 1 1 auto;
+}
+.ink-clay .send-action-card > .button-wrap > .btn.action {
+  width: 100%;
+  justify-content: center;
+}
 .ink-clay .send-action-card .send-blocked-reason {
   color: var(--hero-body);
   text-align: start;
@@ -145,11 +166,6 @@
   border-color: var(--st-draft-soft);
   color: var(--st-draft-ink);
   opacity: 1;
-}
-.ink-clay .send-card-preview {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-2);
 }
 
 .ink-clay .timeline-entry-meta {

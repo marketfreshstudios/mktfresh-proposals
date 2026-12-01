@@ -173,7 +173,7 @@ for (const width of [1440, 768, 375])
             "0px",
           );
           await expect(
-            surface.getByRole("button", { name: /^Send to / }),
+            surface.getByRole("button", { name: "Send proposal", exact: true }),
           ).toBeDisabled();
         }
         const overflow = await surface.evaluate(

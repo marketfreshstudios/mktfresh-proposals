@@ -1577,21 +1577,8 @@ function QuoteEditorContent({
         </small>
       </PanelCard>
       <footer className="send-panel-footer">
-        <div className="send-card-preview">
-          <Button
-            onClick={async () => {
-              if (await save())
-                window.open(`/p/${p.id}?preview=1`, "_blank", "noopener");
-            }}
-          >
-            Preview as client
-          </Button>
-        </div>
         <div className="send-action-card">
           <div>
-            <strong>
-              {delivery === "manual" ? "Manual delivery" : "Send proposal"}
-            </strong>
             <p
               className="send-blocked-reason"
               id="proposal-send-reason"
@@ -1616,9 +1603,7 @@ function QuoteEditorContent({
             busy={sending}
             onClick={() => void sendProposal()}
           >
-            {delivery === "manual"
-              ? "Publish client link"
-              : `Send to ${p.client.first_name || "client"}`}
+            {delivery === "manual" ? "Publish client link" : "Send proposal"}
           </Button>
         </div>
       </footer>

@@ -73,7 +73,9 @@ test("panel rows expand one at a time, retain prices/mappings, fields insert saf
   await expect(
     panel.getByRole("combobox", { name: "From", exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole("button", { name: /^Send to / })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Send proposal", exact: true }),
+  ).toBeVisible();
   await expect(page.locator(".ai-review-banner")).toHaveCount(0);
 });
 

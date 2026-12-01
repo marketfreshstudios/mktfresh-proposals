@@ -181,7 +181,9 @@ test("Ink and clay quote summary preserves the quote, toggles, keyboard focus, r
     await expect(page.locator(".editor-header-send")).toHaveClass(/\baction\b/);
   await page.getByRole("tab", { name: "Send", exact: true }).click();
   const send = page.locator(".send-action-card");
-  await expect(send.getByRole("button", { name: /^Send to/ })).toBeDisabled();
+  await expect(
+    send.getByRole("button", { name: "Send proposal", exact: true }),
+  ).toBeDisabled();
   await expect(send.getByRole("status")).not.toBeEmpty();
   await expect(page.getByRole("heading", { name: "Readiness" })).toBeVisible();
   await expect(page.locator(".editor-header-send")).not.toHaveClass(
