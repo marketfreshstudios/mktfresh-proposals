@@ -26,12 +26,14 @@ test("From lists the workspace team, defaults to the current user and submits a 
     else if (path.endsWith("/send")) {
       const input = route.request().postDataJSON();
       expect(input.delivery_method).toBe("email");
+      expect(input.cc).toEqual(["ops@acme.test", "lee@acme.test"]);
       expect(
         Object.keys(input)
           .filter((k) => k !== "pagination")
           .sort(),
       ).toEqual([
         "body",
+        "cc",
         "confirm_ai_review",
         "delivery_method",
         "password",
@@ -48,6 +50,7 @@ test("From lists the workspace team, defaults to the current user and submits a 
           delivery_method: input.delivery_method,
           expected_revision: input.revision,
           pagination: input.pagination,
+          cc: input.cc,
         },
       );
       value = p;
@@ -82,6 +85,16 @@ test("From lists the workspace team, defaults to the current user and submits a 
     await expect(
       page.getByRole("textbox", { name: "Note", exact: true }),
     ).toBeVisible();
+    if (width === 1440 && process.env.SEND_CC_CAPTURE === "1") {
+      const { mkdirSync } = await import("node:fs");
+      mkdirSync("docs/screenshots/send-cc", { recursive: true });
+      await page
+        .getByRole("textbox", { name: "CC", exact: true })
+        .fill("ops@acme.test, lee@acme.test");
+      await page.screenshot({
+        path: "docs/screenshots/send-cc/send-panel-1440.png",
+      });
+    }
     await page.getByText("Link settings", { exact: true }).click();
     await page
       .getByRole("switch", { name: "Require a password", exact: true })
@@ -92,6 +105,13 @@ test("From lists the workspace team, defaults to the current user and submits a 
       .uncheck();
   }
   await from.selectOption(members[1].user_id);
+  await page
+    .getByRole("textbox", { name: "CC", exact: true })
+    .fill("ops@acme.test, lee@acme.test");
   await page.getByRole("button", { name: "Send to Jane", exact: true }).click();
   await expect.poll(() => p.sender?.email).toBe("franz@example.test");
+  expect(p.jobs.find((j) => j.id.includes(":send:"))!.payload.cc).toEqual([
+    "ops@acme.test",
+    "lee@acme.test",
+  ]);
 });

@@ -3002,6 +3002,14 @@ async function handleRoute(
                   ? z.string().max(300).optional().parse(input.subject)
                   : undefined,
               body: delivery === "email" ? input.body : undefined,
+              cc:
+                delivery === "email"
+                  ? z
+                      .array(z.string().max(320))
+                      .max(20)
+                      .optional()
+                      .parse(input.cc)
+                  : undefined,
               password: z
                 .string()
                 .min(8)

@@ -181,6 +181,7 @@ export type EmailSnapshot = {
   button_label: string;
   button_url: string;
   to: string;
+  cc?: string[];
   from: string;
   reply_to: string;
   prepared_at: string;
@@ -355,6 +356,9 @@ export async function prepareEmail(
     template_key: key,
     template_version_id: t.version_id,
     to: String(j.payload.to),
+    ...(Array.isArray(j.payload.cc) && j.payload.cc.length
+      ? { cc: j.payload.cc.map(String) }
+      : {}),
     ...(typeof j.payload.from === "string" &&
     typeof j.payload.reply_to === "string"
       ? { from: j.payload.from, reply_to: j.payload.reply_to }
