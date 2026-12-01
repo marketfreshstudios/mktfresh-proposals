@@ -59,6 +59,44 @@ export function markdownBlocks(
         }));
       throw new Error(`Unsupported Markdown inline construct: ${t.type}`);
     });
+  // Lists may nest, as Tab does in the editor (owner, 1 Dec).
+  const listNode = (t: Tokens.List, depth = 1): RichText => {
+    check(depth <= 4, "Markdown lists can nest at most 4 levels deep");
+    return {
+      type: t.ordered ? "orderedList" : "bulletList",
+      content: t.items.map((i: Tokens.ListItem) => {
+        check(!i.task, "Unsupported Markdown task list");
+        const paragraphs: RichText[] = [],
+          lists: RichText[] = [];
+        for (const x of i.tokens) {
+          if (x.type === "space") continue;
+          if (x.type === "list") {
+            lists.push(listNode(x as Tokens.List, depth + 1));
+            continue;
+          }
+          check(
+            x.type === "text" || x.type === "paragraph",
+            `Unsupported Markdown in a list item: ${x.type}`,
+          );
+          check(!lists.length, "Put a list item's text before its nested list");
+          const t = x as Tokens.Text | Tokens.Paragraph;
+          paragraphs.push({
+            type: "paragraph",
+            content: inline(t.tokens ?? marked.Lexer.lexInline(t.text)),
+          });
+        }
+        return {
+          type: "listItem",
+          content: [
+            ...(paragraphs.length
+              ? paragraphs
+              : [{ type: "paragraph", content: [] }]),
+            ...lists,
+          ],
+        };
+      }),
+    };
+  };
   const blocks: Block[] = [];
   for (const t of tokens) {
     if (t.type === "space") continue;
@@ -139,31 +177,7 @@ export function markdownBlocks(
         type: "paragraph",
         content: {
           type: "doc",
-          content: [
-            {
-              type: t.ordered ? "orderedList" : "bulletList",
-              content: t.items.map((i: Tokens.ListItem) => {
-                check(!i.task, "Unsupported Markdown task list");
-                check(
-                  !i.tokens.some((x: Token) => x.type === "list"),
-                  "Nested Markdown lists are not supported",
-                );
-                return {
-                  type: "listItem",
-                  content: [
-                    {
-                      type: "paragraph",
-                      content: inline(
-                        marked.lexer(i.text)[0]?.type === "paragraph"
-                          ? (marked.lexer(i.text)[0] as any).tokens
-                          : marked.Lexer.lexInline(i.text),
-                      ),
-                    },
-                  ],
-                };
-              }),
-            },
-          ],
+          content: [listNode(t as Tokens.List)],
         },
       });
       continue;
