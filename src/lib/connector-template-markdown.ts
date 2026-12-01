@@ -39,8 +39,8 @@ function rich(node: RichText, indent = ""): string {
         return (item.content ?? [])
           .map((child, index) =>
             ["bulletList", "orderedList"].includes(child.type)
-              ? rich(child, indent + "  ")
-              : `${indent}${index ? "  " : prefix}${rich(child)}`,
+              ? rich(child, indent + " ".repeat(prefix.length))
+              : `${indent}${index ? " ".repeat(prefix.length) : prefix}${rich(child)}`,
           )
           .join("\n");
       })

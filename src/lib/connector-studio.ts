@@ -407,10 +407,21 @@ export function richMarkdown(node: RichText | undefined): string {
             ));
   if (["bulletList", "orderedList"].includes(node.type))
     value = (node.content ?? [])
-      .map(
-        (n, i) =>
-          `${node.type === "orderedList" ? `${i + 1}.` : "-"} ${richMarkdown(n)}`,
-      )
+      .map((item, i) => {
+        const marker = node.type === "orderedList" ? `${i + 1}.` : "-",
+          pad = " ".repeat(marker.length + 1);
+        // Nested lists and extra paragraphs indent under their item.
+        return (item.content ?? [])
+          .map((child, n) =>
+            n === 0
+              ? `${marker} ${richMarkdown(child)}`
+              : richMarkdown(child)
+                  .split("\n")
+                  .map((line) => (line ? pad + line : line))
+                  .join("\n"),
+          )
+          .join("\n");
+      })
       .join("\n");
   for (const m of node.marks ?? [])
     if (m.type === "bold") value = `**${value}**`;
