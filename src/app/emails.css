@@ -662,3 +662,41 @@
   > button:not(:where([role^="menuitem"], [role="option"])) {
   border-radius: var(--radius-button);
 }
+
+/* Editable parts of the email show a dashed outline at rest, so it's clear
+   what can be changed here (owner, 1 Dec). */
+.studio-email-editor
+  .email-preview-frame[data-editable="true"]
+  :is(.email-subject, .email-editor-body):not(:focus-within) {
+  outline: 1px dashed var(--border-strong, #9aa7ad);
+  outline-offset: 6px;
+  cursor: text;
+}
+.studio-email-editor
+  .email-preview-frame[data-editable="true"]
+  .email-subject:not(:focus-within) {
+  outline-offset: 4px;
+}
+.studio-email-editor
+  .email-preview-frame[data-editable="true"]
+  :is(.email-subject, .email-editor-body):not(:focus-within):hover {
+  outline: 1.5px solid var(--editor-selection-outline);
+}
+.studio-email-editor
+  .email-preview-frame[data-editable="true"]
+  .email-button-edit
+  input:not(:focus) {
+  outline: 1px dashed currentColor;
+  outline-offset: 4px;
+  border-radius: 9999px;
+}
+.studio-email-editor .email-signature-note {
+  font: 400 11px/17px var(--font-ui);
+  color: var(--ink-muted);
+  margin: 8px 0 0;
+}
+.studio-email-editor .email-signature-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -154,10 +154,23 @@ export async function emailStudioPreview(
       logo_error = "The saved logo could not be loaded; check it in Workspace.";
     }
   }
+  // The sample proposal has no client link, so the photo goes inline.
+  let senderPhoto = "";
+  const photoPath = p.sender.photo_path;
+  if (photoPath && !key.startsWith("team_"))
+    try {
+      check(photoPath.startsWith(repo.workspaceId + "/"), "Photo unavailable");
+      senderPhoto =
+        "data:image/png;base64," +
+        Buffer.from(await storage.get(photoPath)).toString("base64");
+    } catch {
+      senderPhoto = "";
+    }
   const result = renderTemplate(template, p, {
     test,
     showPoweredBy: settings.show_powered_by !== false,
     logo: logo ?? "",
+    senderPhoto,
     url: options.proposal_id
       ? `${proposalOrigin(p)}/p/${p.id}?preview=1`
       : `${workspaceOrigin(settings.workspace_slug)}/studio/emails/${key}`,
