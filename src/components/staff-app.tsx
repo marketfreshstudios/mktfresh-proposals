@@ -542,7 +542,7 @@ function StaffAppContent({
       content = <StudioHome data={data} />;
     } else if (section === "proposals" && id === "import") {
       title = "Import proposals";
-      subtitle = "Bring in past proposals from Proposify.";
+      subtitle = "Bring in past proposals from PDFs or a CSV export.";
       headerAction = (
         <a className="btn" href="/proposals">
           Done

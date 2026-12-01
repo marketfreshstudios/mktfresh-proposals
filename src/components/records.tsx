@@ -178,7 +178,7 @@ function person(actor: string, data: Data) {
 }
 export function ProposalBadges({ p }: { p: Proposal }) {
   if (p.source === "proposify_import")
-    return <span className="pill neutral">Proposify import</span>;
+    return <span className="pill neutral">Imported</span>;
   const status = statusDisplay(p.status);
   const second = p.archived_at
     ? ["Archived", "neutral"]
@@ -1284,7 +1284,7 @@ export function ProposalListV4({
                 </NewLink>
                 {data.user.staff_role === "owner" && (
                   <NewLink className="btn" href="/proposals/import">
-                    Import from Proposify
+                    Import proposals
                   </NewLink>
                 )}
               </div>
@@ -2896,11 +2896,11 @@ export function RecordV4({
   };
   if (stage === "import") {
     nextStep = {
-      eyebrow: p.client_signed_at ? "Completed in Proposify" : "Imported",
+      eyebrow: p.client_signed_at ? "Signed before Yeswell" : "Imported",
       title: p.client_signed_at
         ? `Signed by both sides on ${dateOnly(p.client_signed_at)}.`
-        : "Imported from Proposify.",
-      detail: "The original PDF and Proposify’s audit trail are in Documents.",
+        : "Imported.",
+      detail: "The original PDF is in Documents.",
       actions: [],
     };
   } else if (archive) {
@@ -3305,7 +3305,7 @@ export function RecordV4({
     if (p.client_signed_at)
       facts.push(fact("signed", "Signed", dateOnly(p.client_signed_at)));
     facts.push(
-      fact("imported", "Imported", dateOnly(p.created_at), "From Proposify"),
+      fact("imported", "Imported", dateOnly(p.created_at), "From a PDF or CSV"),
     );
   } else if (stage === "draft") {
     facts.push(
@@ -3444,7 +3444,7 @@ export function RecordV4({
           {!native && (
             <a href={`${recordUrl}?view=evidence`}>
               <FileText size={14} aria-hidden="true" />
-              Proposify audit trail
+              Import record
             </a>
           )}
           {native && !documents.length && (
@@ -4469,8 +4469,8 @@ export function RecordV4({
         ) : (
           <p className="record-import-note">
             <FileText size={16} aria-hidden="true" />
-            Imported from Proposify on {shortDate(p.created_at, true)}.
-            Read-only: signed and sealed in Proposify.
+            Imported on {shortDate(p.created_at, true)}. Read-only: the original
+            is attached as a PDF.
           </p>
         )}
         <div className="record-hero-bottom">
@@ -4867,7 +4867,7 @@ export function ClientsV4({
             action={
               data.user.staff_role === "owner" ? (
                 <NewLink className="btn" href="/proposals/import">
-                  Import from Proposify
+                  Import proposals
                 </NewLink>
               ) : undefined
             }

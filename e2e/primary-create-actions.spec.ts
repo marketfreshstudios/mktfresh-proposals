@@ -78,7 +78,7 @@ test("staff create pages have one clay action and keep secondary actions outline
   ).toBeVisible();
   await primary("New client");
   await expect(
-    page.getByRole("link", { name: "Import from Proposify" }),
+    page.getByRole("link", { name: "Import proposals" }),
   ).not.toHaveClass(/\baction\b/);
   await capture(page, "clients-empty");
   await page.getByRole("button", { name: "New client", exact: true }).click();

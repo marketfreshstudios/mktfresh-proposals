@@ -20,7 +20,7 @@ import { withCount } from "../lib/count-label";
 const optionalStepNames = {
   team: "invite your team",
   assistant: "connect Claude or ChatGPT",
-  imports: "import from Proposify",
+  imports: "import past proposals",
 };
 
 const setupIcons = {

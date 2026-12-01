@@ -329,7 +329,7 @@ export const ImportRowSchema = z.object({
   proposify_id: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9-]*$/, "Proposify IDs use letters, numbers and hyphens")
+    .regex(/^[A-Za-z0-9-]*$/, "IDs use letters, numbers and hyphens")
     .max(80)
     .default(""),
   pdf: z
