@@ -3868,7 +3868,7 @@ export function ConnectionsStudio({
             {
               label: "Import",
               value: imports.length ? "Imported" : "Ready to import",
-              detail: "From a Proposify CSV export",
+              detail: "From Proposify PDFs or a CSV export",
             },
             {
               label: "Proposals",
@@ -3898,15 +3898,15 @@ export function ConnectionsStudio({
               <ConnectionSteps
                 steps={[
                   {
-                    title: "Import records",
+                    title: "Import proposals",
                     detail:
-                      "Bring past proposals and clients into Yeswell from a Proposify CSV export.",
+                      "Use Import on the Proposals screen to add Proposify PDFs, a CSV export, or both.",
                     icon: Archive,
                   },
                   {
-                    title: "Attach PDFs",
+                    title: "Review, then import",
                     detail:
-                      "Match each PDF by its original proposal ID using the import guide.",
+                      "Check each proposal's client and outcome. Existing clients are linked, never changed.",
                     icon: FileText,
                   },
                 ]}

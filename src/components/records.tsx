@@ -1283,7 +1283,7 @@ export function ProposalListV4({
                   New proposal
                 </NewLink>
                 {data.user.staff_role === "owner" && (
-                  <NewLink className="btn" href="/studio/connections/imports">
+                  <NewLink className="btn" href="/proposals/import">
                     Import from Proposify
                   </NewLink>
                 )}
@@ -4866,7 +4866,7 @@ export function ClientsV4({
             title={data.clients.length ? "No active clients" : "No clients yet"}
             action={
               data.user.staff_role === "owner" ? (
-                <NewLink className="btn" href="/studio/connections/imports">
+                <NewLink className="btn" href="/proposals/import">
                   Import from Proposify
                 </NewLink>
               ) : undefined

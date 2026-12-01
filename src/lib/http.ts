@@ -4,6 +4,14 @@ import {
   subscriptionId,
 } from "./stripe-adoption";
 import {
+  IMPORT_PDF_MAX_BYTES,
+  importProposalRow,
+  importUploadTarget,
+  inspectImportPdf,
+  previewImportCsv,
+  storeImportPdf,
+} from "./proposal-import";
+import {
   templateStyleTarget,
   saveTemplateStyles,
   undoTemplateStyles,
@@ -2656,6 +2664,50 @@ async function handleRoute(
           },
         },
       );
+    }
+    if (path[0] === "imports") {
+      check(
+        user.staff_role === "owner",
+        "Only workspace owners can import proposals",
+        403,
+      );
+      check(sameOrigin(req), "Same-origin request required", 403);
+      if (method === "POST" && path[1] === "upload")
+        return json(
+          await importUploadTarget(rt.repo, rt.storage, await body(req)),
+        );
+      if (method === "POST" && path[1] === "file" && path[2]) {
+        // Local runs only: hosted uploads go straight to storage.
+        check(!("uploadTarget" in rt.storage), "Not found", 404);
+        check(
+          Number(req.headers.get("content-length") ?? 0) <=
+            IMPORT_PDF_MAX_BYTES,
+          "PDFs must be under 50 MB",
+          413,
+        );
+        await storeImportPdf(
+          rt.repo,
+          rt.storage,
+          path[2],
+          new Uint8Array(await req.arrayBuffer()),
+        );
+        return json({ ok: true });
+      }
+      if (method === "POST" && path[1] === "inspect")
+        return json(
+          await inspectImportPdf(
+            rt.repo,
+            rt.storage,
+            (await workspaceStaff(user.workspace_id)).map((m) => m.email),
+            await body(req),
+          ),
+        );
+      if (method === "POST" && path[1] === "csv")
+        return json(previewImportCsv(await body(req)));
+      if (method === "POST" && path[1] === "rows")
+        return json(
+          await importProposalRow(rt.repo, rt.storage, user, await body(req)),
+        );
     }
     if (path[0] === "proposals") {
       const id = path[1],

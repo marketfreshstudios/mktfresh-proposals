@@ -1,4 +1,5 @@
 "use client";
+import { ProposalImport } from "./proposal-import";
 import type { PlanState } from "../lib/plan";
 import { BillingPage } from "./billing-page";
 import { withCount } from "../lib/count-label";
@@ -291,7 +292,12 @@ function StaffAppContent({
         assistants,
         connections,
       });
-      if (["proposals", "archives"].includes(section) && id && id !== "new")
+      if (
+        ["proposals", "archives"].includes(section) &&
+        id &&
+        id !== "new" &&
+        !(section === "proposals" && id === "import")
+      )
         setP(await api(`/api/proposals/${id}`));
     } catch (e) {
       if (
@@ -435,6 +441,11 @@ function StaffAppContent({
         <a className="btn" href="/reports">
           Reports
         </a>
+        {data?.user.staff_role === "owner" && (
+          <a className="btn" href="/proposals/import">
+            Import
+          </a>
+        )}
         <Button
           variant={pageData?.total === 0 ? undefined : "primary"}
           className={pageData?.total === 0 ? undefined : "action"}
@@ -500,7 +511,12 @@ function StaffAppContent({
           }
         />
       );
-    } else if (section === "proposals" && id && id !== "new") {
+    } else if (
+      section === "proposals" &&
+      id &&
+      id !== "new" &&
+      id !== "import"
+    ) {
       content =
         query.view === "record" ||
         (action && !["edit", "send"].includes(action)) ||
@@ -524,6 +540,20 @@ function StaffAppContent({
   } else if (data) {
     if (section === "studio") {
       content = <StudioHome data={data} />;
+    } else if (section === "proposals" && id === "import") {
+      title = "Import proposals";
+      subtitle = "Bring in past proposals from Proposify.";
+      headerAction = (
+        <a className="btn" href="/proposals">
+          Done
+        </a>
+      );
+      content =
+        data.user.staff_role === "owner" ? (
+          <ProposalImport />
+        ) : (
+          <Empty title="Only workspace owners can import proposals" />
+        );
     } else if (section === "proposals" && id === "new") {
       title = "New proposal";
       subtitle =
