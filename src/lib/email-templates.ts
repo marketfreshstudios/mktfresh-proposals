@@ -13,6 +13,8 @@ import {
   resolveEmailText,
   emailDefaults,
   editableEmail,
+  editableTitle,
+  defaultTitleStyle,
   oldJobEmailDefault,
   definition,
   emailValues,
@@ -65,11 +67,19 @@ export async function emailTemplates(repo: Repository) {
     );
     saved.splice(saved.indexOf(previous), 1, replacement);
   }
-  return emailDefaults.map((d) =>
-    editableEmail(d)
-      ? structuredClone(saved.find((t) => t.key === d.key) ?? d)
-      : structuredClone(d),
-  );
+  // Templates saved before the editable heading keep the default heading.
+  return emailDefaults.map((d) => {
+    const row = editableEmail(d) && saved.find((t) => t.key === d.key);
+    return structuredClone(
+      row
+        ? {
+            ...row,
+            title: row.title ?? d.title,
+            title_style: row.title_style ?? d.title_style,
+          }
+        : d,
+    );
+  });
 }
 function emailId(value: string) {
   const hash = sha256(value);
@@ -206,6 +216,8 @@ export function renderTemplate(
       subject: t.subject,
       body: t.body,
       button_label: t.button_label,
+      ...(t.title !== undefined ? { title: t.title } : {}),
+      ...(t.title_style ? { title_style: t.title_style } : {}),
     },
     t.key,
   );
@@ -258,8 +270,12 @@ export function renderTemplate(
       ? `${proposalOrigin(p)}/proposals/${p.id}${["staff_signed", "staff_countersign_reminder"].includes(t.key) ? "?action=countersign" : ""}`
       : proposalLink(p);
   const layout = emailLayout({
-    title:
-      t.key === "team_invite"
+    ...(editableTitle(t)
+      ? { titleStyle: t.title_style ?? defaultTitleStyle }
+      : {}),
+    title: editableTitle(t)
+      ? resolveEmailText(t.title ?? definition(t.key).title, map).trim()
+      : t.key === "team_invite"
         ? "You're invited"
         : t.key === "team_password_reset"
           ? "Choose a new password"

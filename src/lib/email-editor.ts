@@ -27,7 +27,8 @@ export const emailAttachments = (key: string) =>
     ? "Signed PDF"
     : "None";
 export function emailIsDefault(
-  t: Pick<EmailTemplate, "key" | "subject" | "body" | "button_label">,
+  t: Pick<EmailTemplate, "key" | "subject" | "body" | "button_label"> &
+    Partial<Pick<EmailTemplate, "title" | "title_style">>,
 ) {
   const d = definition(t.key);
   // Text tokens and atomic field chips are the same authored value.
@@ -66,6 +67,10 @@ export function emailIsDefault(
   return (
     t.subject === d.subject &&
     t.button_label === d.button_label &&
+    (t.title ?? d.title) === d.title &&
+    (["size", "align", "bold"] as const).every(
+      (k) => (t.title_style ?? d.title_style)[k] === d.title_style[k],
+    ) &&
     bodyKey(t.body) === bodyKey(d.body)
   );
 }
