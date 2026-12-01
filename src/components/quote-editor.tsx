@@ -1518,10 +1518,23 @@ function QuoteEditorContent({
                 <p role="status">Loading email template…</p>
               )}
             </div>
-            <p className="muted">
-              Subject and note start from your{" "}
-              <a href="/studio/emails/proposal_sent">Proposal sent email</a>.
-              Edits here apply only to this send.
+            <p className="send-email-links">
+              <a
+                className="text-link"
+                href="/studio/emails/proposal_sent"
+                target="_blank"
+                rel="noopener"
+              >
+                Edit Send proposal email template
+              </a>
+              <a
+                className="text-link"
+                href="/account#account-email-signature"
+                target="_blank"
+                rel="noopener"
+              >
+                Edit email signature
+              </a>
             </p>
             {emailLoaded && (
               <SendEmailPreview

@@ -10415,3 +10415,17 @@ body:has(.editor-panel-resize[data-dragging]) {
     transition: none;
   }
 }
+
+/* Send panel: where the email's template and signature are edited. */
+.send-email-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 4px 0 8px;
+}
+.send-email-links a {
+  color: var(--ink-title);
+  font: 600 13px/18px var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
