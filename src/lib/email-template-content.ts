@@ -29,16 +29,51 @@ export const plainBody = (text: string): RichText => ({
     content: text ? [{ type: "text", text }] : [],
   })),
 });
-export type EmailTitleStyle = {
-  size: "small" | "medium" | "large";
-  align: "left" | "center";
-  bold: boolean;
-};
-export const defaultTitleStyle: EmailTitleStyle = {
-  size: "large",
-  align: "left",
-  bold: true,
-};
+/** Alignment of the heading under the logo. Its size and weight are text
+    formatting (font size and bold marks), edited like the body. */
+export type EmailTitleStyle = { align: "left" | "center" | "right" };
+export const defaultTitleStyle: EmailTitleStyle = { align: "left" };
+const bold = [{ type: "bold" }];
+export const titleDoc = (text: string, marks: RichText["marks"] = bold) =>
+  ({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: text
+          ? [{ type: "text", text, ...(marks?.length ? { marks } : {}) }]
+          : [],
+      },
+    ],
+  }) as RichText;
+/** Headings saved as text (1 Dec) become formatted text. */
+export function normalizeTitle(
+  title: unknown,
+  style: unknown,
+): { title: RichText; title_style: EmailTitleStyle } {
+  const s = (style ?? {}) as {
+    align?: string;
+    size?: string;
+    bold?: boolean;
+  };
+  const align = s.align === "center" || s.align === "right" ? s.align : "left";
+  if (typeof title !== "string")
+    return { title: title as RichText, title_style: { align } };
+  const marks: NonNullable<RichText["marks"]> = [];
+  if (s.bold !== false) marks.push({ type: "bold" });
+  if (s.size === "small" || s.size === "medium")
+    marks.push({
+      type: "fontSize",
+      attrs: { size: s.size === "small" ? 20 : 28 },
+    });
+  return { title: titleDoc(title.trim(), marks), title_style: { align } };
+}
+/** The plain text of a heading, fields left as {{tokens}}. */
+export function titleText(title: RichText): string {
+  if (title.type === "variable") return `{{${String(title.attrs?.path)}}}`;
+  if (title.type === "text") return title.text ?? "";
+  return (title.content ?? []).map(titleText).join("");
+}
 /** Client emails can change or remove the heading under the logo. */
 export function editableTitle(t: { staff: boolean }) {
   return !t.staff;
@@ -57,11 +92,12 @@ const def = (
   body: plainBody(body),
   button_label: label,
   // The heading under the logo. Empty means no heading.
-  title:
+  title: titleDoc(
     key === "question_reply"
       ? "A reply to your question"
       : "{{proposal.title}}",
-  title_style: { ...defaultTitleStyle },
+  ),
+  title_style: { ...defaultTitleStyle } as EmailTitleStyle,
   staff,
   version_id: null as string | null,
   updated_at: null as string | null,
@@ -371,16 +407,17 @@ export function validateTemplate(input: unknown, key?: string) {
         .max(80)
         .refine((v) => !/[\r\n{}]/.test(v), "Button label must be plain text"),
       title: z
-        .string()
-        .trim()
-        .max(200)
-        .refine((v) => !/[\r\n]/.test(v), "Title must be one line")
+        .union([
+          z.string().max(200),
+          z.custom<RichText>((v) => typeof v === "object" && v !== null),
+        ])
         .optional(),
       title_style: z
         .object({
-          size: z.enum(["small", "medium", "large"]),
-          align: z.enum(["left", "center"]),
-          bold: z.boolean(),
+          align: z.enum(["left", "center", "right"]),
+          // Earlier heading settings, converted to formatting.
+          size: z.enum(["small", "medium", "large"]).optional(),
+          bold: z.boolean().optional(),
         })
         .strict()
         .optional(),
@@ -388,7 +425,9 @@ export function validateTemplate(input: unknown, key?: string) {
     .strict()
     .parse(input);
   resolveEmailText(t.subject);
-  if (t.title) resolveEmailText(t.title);
+  const heading =
+    t.title === undefined ? undefined : normalizeTitle(t.title, t.title_style);
+  if (heading) validateEmailTitle(heading.title);
   validateEmailBody(t.body);
   if (key === "question_reply") {
     const allowed = new Set(["workspace.name", "sender.name"]);
@@ -405,10 +444,49 @@ export function validateTemplate(input: unknown, key?: string) {
       for (const child of node.content ?? []) visit(child);
     };
     fields(t.subject);
-    if (t.title) fields(t.title);
+    if (heading) visit(heading.title);
     visit(t.body);
   }
-  return t;
+  const { title: _title, title_style: _style, ...rest } = t;
+  return {
+    ...rest,
+    ...(heading
+      ? { title: heading.title, title_style: heading.title_style }
+      : t.title_style
+        ? { title_style: normalizeTitle("", t.title_style).title_style }
+        : {}),
+  };
+}
+/** One line of formatted text: bold, italic, links, font sizes and fields. */
+export function validateEmailTitle(title: RichText) {
+  validateEmailBody(title);
+  const blocks = title.content ?? [];
+  check(
+    title.type === "doc" &&
+      blocks.length <= 1 &&
+      blocks.every((b) => b.type === "paragraph") &&
+      !JSON.stringify(title).includes('"hardBreak"'),
+    "Title must be one line",
+  );
+  check(titleText(title).length <= 200, "Title must be under 200 characters");
+}
+/** The heading's inline HTML (no paragraph wrapper) and plain text. */
+export function renderEmailTitle(
+  title: RichText,
+  map: Record<string, string>,
+): { html: string; text: string } {
+  const { html, text } = renderEmailBody(title, map);
+  return {
+    // Email clients don't support min()/var(): sizes are plain px here.
+    html: html
+      .replace(/^<p[^>]*>/, "")
+      .replace(/<\/p>$/, "")
+      .replace(
+        /font-size:min\((\d+)px,var\(--inline-font-max,\d+px\)\)/g,
+        "font-size:$1px",
+      ),
+    text: text.trim(),
+  };
 }
 export function renderEmailBody(
   body: RichText,

@@ -56,7 +56,10 @@ export function FieldEditor({
   pickerMap,
   formattingMode,
   onEditor,
+  singleLine = false,
 }: {
+  /** Rich text on one line: Enter does nothing and there are no lists. */
+  singleLine?: boolean;
   readOnly?: boolean;
   plainText?: boolean;
   multilinePlainText?: boolean;
@@ -134,7 +137,7 @@ export function FieldEditor({
     autofocus: autoFocus ? "end" : false,
     editorProps: {
       handleKeyDown: (view, event) => {
-        if (plainText && event.key === "Enter") {
+        if ((plainText || singleLine) && event.key === "Enter") {
           event.preventDefault();
           if (multilinePlainText) editor?.commands.setHardBreak();
           return true;
@@ -535,6 +538,7 @@ export function FieldEditor({
   const formatting = plainText ? null : (
     <FormattingControls
       mode={formattingMode}
+      lists={!singleLine}
       edit={!!toolbar && layout.desktop && !inlineControls}
       compact={layout.compact && !layout.compactPhone}
       independent={standalone}

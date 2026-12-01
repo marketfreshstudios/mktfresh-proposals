@@ -23,7 +23,7 @@ const PreviewSchema = z
     subject: z.string().optional(),
     body: z.unknown().optional(),
     button_label: z.string().optional(),
-    title: z.string().optional(),
+    title: z.unknown().optional(),
     title_style: z.unknown().optional(),
     request_id: z.string().uuid().optional(),
     /** The Send panel's From person, so the preview shows their signature. */

@@ -20,7 +20,9 @@ export function FormattingControls({
   edit = false,
   compact = false,
   mode,
+  lists = true,
 }: {
+  lists?: boolean;
   mode?: "email" | "extras";
   editor?: Editor | null;
   onLink?: (trigger: HTMLElement) => void;
@@ -159,20 +161,22 @@ export function FormattingControls({
           marks?.italic,
           mac ? "Italic (⌘I)" : "Italic (Ctrl+I)",
         )}
-        {item(
-          "Bulleted list",
-          () => editor?.chain().focus().toggleBulletList().run(),
-          <EditorIcon name="list-bulleted" />,
-          !editor,
-          marks?.bullet,
-        )}
-        {item(
-          "Numbered list",
-          () => editor?.chain().focus().toggleOrderedList().run(),
-          <EditorIcon name="list-numbered" />,
-          !editor,
-          marks?.ordered,
-        )}
+        {lists &&
+          item(
+            "Bulleted list",
+            () => editor?.chain().focus().toggleBulletList().run(),
+            <EditorIcon name="list-bulleted" />,
+            !editor,
+            marks?.bullet,
+          )}
+        {lists &&
+          item(
+            "Numbered list",
+            () => editor?.chain().focus().toggleOrderedList().run(),
+            <EditorIcon name="list-numbered" />,
+            !editor,
+            marks?.ordered,
+          )}
         {item(
           "Link",
           (el) => onLink?.(el),

@@ -14,7 +14,8 @@ import {
   emailDefaults,
   editableEmail,
   editableTitle,
-  defaultTitleStyle,
+  normalizeTitle,
+  renderEmailTitle,
   oldJobEmailDefault,
   definition,
   emailValues,
@@ -74,8 +75,9 @@ export async function emailTemplates(repo: Repository) {
       row
         ? {
             ...row,
-            title: row.title ?? d.title,
-            title_style: row.title_style ?? d.title_style,
+            ...(row.title === undefined
+              ? { title: d.title, title_style: d.title_style }
+              : normalizeTitle(row.title, row.title_style)),
           }
         : d,
     );
@@ -269,12 +271,21 @@ export function renderTemplate(
     link = t.staff
       ? `${proposalOrigin(p)}/proposals/${p.id}${["staff_signed", "staff_countersign_reminder"].includes(t.key) ? "?action=countersign" : ""}`
       : proposalLink(p);
+  const heading = editableTitle(t)
+    ? renderEmailTitle(
+        normalizeTitle(t.title ?? definition(t.key).title, t.title_style).title,
+        map,
+      )
+    : null;
   const layout = emailLayout({
-    ...(editableTitle(t)
-      ? { titleStyle: t.title_style ?? defaultTitleStyle }
+    ...(heading
+      ? {
+          titleHtml: heading.html,
+          titleStyle: normalizeTitle("", t.title_style).title_style,
+        }
       : {}),
-    title: editableTitle(t)
-      ? resolveEmailText(t.title ?? definition(t.key).title, map).trim()
+    title: heading
+      ? heading.text
       : t.key === "team_invite"
         ? "You're invited"
         : t.key === "team_password_reset"
