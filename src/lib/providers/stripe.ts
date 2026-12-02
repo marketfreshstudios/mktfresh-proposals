@@ -19,6 +19,7 @@ import {
 import {
   liveMode,
   resolveLookup,
+  createCustomFamily,
   type StripeTransport,
   type StripePage,
 } from "../catalog";
@@ -78,6 +79,8 @@ export type BillingApproval = {
   /** The client can enter a different card on the proposal. */
   new_card?: boolean;
 };
+/** Custom recurring lines with no billing category bill under this. */
+const DEFAULT_FAMILY = "Custom Services";
 const productOf = (price: { product?: string | { id: string } }) =>
   typeof price.product === "string" ? price.product : price.product?.id;
 const customer = (c: StripeCustomer): Customer => ({
@@ -168,14 +171,16 @@ export class StripeProvider implements BillingProvider {
         quantity: line.qty,
       };
     }
-    const family = (
-      await this.repo.entities<{
-        id: string;
-        stripe_product_id: string;
-        name?: string;
-        active: boolean;
-      }>("custom_families")
-    ).find((f) => f.id === line.custom_family_id && f.active);
+    const family = line.custom_family_id
+      ? (
+          await this.repo.entities<{
+            id: string;
+            stripe_product_id: string;
+            name?: string;
+            active: boolean;
+          }>("custom_families")
+        ).find((f) => f.id === line.custom_family_id && f.active)
+      : await this.defaultFamily();
     if (!family)
       throw new NeedsReview(`${line.name}: choose an active billing category`);
     const product = await this.api.get<{
@@ -196,10 +201,35 @@ export class StripeProvider implements BillingProvider {
       quantity: line.qty,
     };
   }
+  /** Custom recurring lines with no category bill under "Custom Services",
+      created once in Stripe when first needed (owner, 2 Dec). */
+  private async defaultFamily() {
+    const families = await this.repo.entities<{
+      id: string;
+      stripe_product_id: string;
+      name: string;
+      active: boolean;
+    }>("custom_families");
+    return (
+      families.find(
+        (f) =>
+          f.active &&
+          f.name.trim().toLowerCase() === DEFAULT_FAMILY.toLowerCase(),
+      ) ??
+      (await createCustomFamily(
+        this.repo,
+        this.api,
+        DEFAULT_FAMILY,
+        `default-family:${this.repo.workspaceId}`,
+      ))
+    );
+  }
   /** The Stripe product a line bills under (catalog price or billing category). */
   private async productId(line: BillingLine) {
     if (line.stripe_lookup_key)
       return (await resolveLookup(this.api, line.stripe_lookup_key)).product.id;
+    if (!line.custom_family_id)
+      return (await this.defaultFamily()).stripe_product_id;
     return (
       await this.repo.entities<{
         id: string;
@@ -243,7 +273,9 @@ export class StripeProvider implements BillingProvider {
       : null;
   }
   private plan(line: BillingLine) {
-    return line.stripe_lookup_key ?? `custom:${line.custom_family_id}`;
+    return (
+      line.stripe_lookup_key ?? `custom:${line.custom_family_id ?? "default"}`
+    );
   }
   private terms(line: BillingLine, proposal: string) {
     return {

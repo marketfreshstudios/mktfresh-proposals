@@ -107,6 +107,8 @@ export const QuoteItemSchema = z
       .default(null),
     ai_entered: z.boolean().optional(),
     price_review: z.record(z.string(), z.enum(["keep", "list"])).optional(),
+    /** Recurring charges staff bill themselves: left out of Stripe. */
+    bill_manually: z.literal(true).optional(),
   })
   .refine(
     (item) =>
@@ -171,6 +173,7 @@ export const BillingLineSchema = ItemSchema.omit({
   custom_family_id: z.string().uuid().nullable().default(null),
   list_amount: cents.nullable().default(null),
   list_floor: z.literal(true).optional(),
+  bill_manually: z.literal(true).optional(),
   group: z.string().max(200).nullable().default(null),
   qty: z.number().int().min(1).max(10000),
   optional: z.boolean(),

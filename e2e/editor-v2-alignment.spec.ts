@@ -240,6 +240,25 @@ test("Quote alignment retains optional, sub-line and recurring Details controls"
     custom.getByRole("combobox", { name: "Bill under", exact: true }),
   ).toHaveValue(category.id);
   await page.unroute("**/api/custom-families");
+  // A recurring line can be billed outside Stripe; then no category applies.
+  const billing = custom.getByRole("combobox", {
+    name: "Billing",
+    exact: true,
+  });
+  await expect(billing).toHaveValue("stripe");
+  await billing.selectOption("manual");
+  await expect(
+    custom.getByRole("combobox", { name: "Bill under", exact: true }),
+  ).toHaveCount(0);
+  await expect(custom.getByText(/Stripe won't charge it/)).toBeVisible();
+  if (process.env.BILL_MANUALLY_CAPTURE === "1") {
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync("docs/screenshots/bill-manually", { recursive: true });
+    await custom.screenshot({
+      path: "docs/screenshots/bill-manually/item-details.png",
+    });
+  }
+  await billing.selectOption("stripe");
   const handles = await panel.locator(".quote-row").evaluateAll((rows) =>
     rows.map((row) => {
       const handle = row
