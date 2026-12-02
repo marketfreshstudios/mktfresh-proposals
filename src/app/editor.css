@@ -10429,3 +10429,22 @@ body:has(.editor-panel-resize[data-dragging]) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Lines on the page open in the Quote panel when clicked. */
+.quote-line-editable {
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 120ms ease;
+}
+.quote-line-editable:hover {
+  background: color-mix(
+    in srgb,
+    var(--editor-selection-outline, #1f6feb) 7%,
+    transparent
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-line-editable {
+    transition: none;
+  }
+}

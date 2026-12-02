@@ -2,7 +2,7 @@
 import { listPriceDiffers } from "../lib/quote-model";
 import { PanelHeading } from "./editor/panel-heading";
 import { PanelCard } from "./editor/tools-panel";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Select, Switch } from "./form-controls";
 import {
@@ -185,6 +185,15 @@ export function QuoteItemsPanel({
       focusSubline.current = null;
     }
   }, [items, expandedItem]);
+  // An item opened from the page scrolls into view in the panel.
+  useEffect(() => {
+    if (!expandedItem) return;
+    requestAnimationFrame(() =>
+      panel.current
+        ?.querySelector<HTMLElement>(`[data-item-id="${expandedItem}"]`)
+        ?.scrollIntoView({ block: "nearest" }),
+    );
+  }, [expandedItem]);
   function addSubline(item: QuoteItem) {
     const id = uid();
     const [first] = item.sublines;
@@ -541,6 +550,7 @@ export function QuoteItemsPanel({
         data-details={itemDetails === i.id}
         data-default={i.default_selected}
         data-optional={i.optional}
+        data-item-id={i.id}
         key={i.id}
         onKeyDown={(event) => {
           if (!expanded || event.key !== "Escape" || event.defaultPrevented)

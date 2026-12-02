@@ -294,6 +294,7 @@ function QuoteEditorContent({
     ),
     [phoneDrawer, setDrawer] = useState(false),
     [expandedItem, setExpandedItem] = useState<string | null>(null),
+    phoneTappedLine = useRef<string | null>(null),
     [itemDetails, setItemDetails] = useState<string | null>(null),
     [reference, setReference] = useState(false),
     [search, setSearch] = useState(""),
@@ -422,6 +423,18 @@ function QuoteEditorContent({
     );
     return () => clearTimeout(timer);
   }, [tab, pdfPreview.visualKey]);
+  useEffect(() => {
+    // "Tap again to edit" only counts two taps in a row on the same line.
+    const reset = (event: PointerEvent) => {
+      const line = (event.target as Element | null)?.closest<HTMLElement>(
+        ".quote-line-editable",
+      );
+      if (line?.dataset.itemId !== phoneTappedLine.current)
+        phoneTappedLine.current = null;
+    };
+    document.addEventListener("pointerdown", reset, true);
+    return () => document.removeEventListener("pointerdown", reset, true);
+  }, []);
   const openTools = (nextTab: string) => {
     setTab(nextTab);
     if (!panels.phone) {
@@ -2754,9 +2767,27 @@ function QuoteEditorContent({
   }
   function documentItem(i: QuoteItem) {
     const active = !i.optional || i.default_selected;
-    const Row = i.optional ? "label" : "div";
     return (
-      <Row className={`flow-quote-line ${active ? "selected" : ""}`}>
+      // Clicking a line opens it in the Quote panel (owner, 2 Dec). The
+      // checkbox still sets the default selection; keyboard users have the
+      // pricing block's Edit quote button.
+      <div
+        className={`flow-quote-line quote-line-editable ${active ? "selected" : ""}`}
+        data-item-id={i.id}
+        title="Edit in Quote"
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("input,button,a")) return;
+          // On phones the Quote sheet covers the page, so the first tap only
+          // selects the block; a second tap on the same line opens it.
+          if (panels.phone && phoneTappedLine.current !== i.id) {
+            phoneTappedLine.current = i.id;
+            return;
+          }
+          phoneTappedLine.current = null;
+          openTools("Quote");
+          setExpandedItem(i.id);
+        }}
+      >
         <span className="quote-control-slot">
           {i.optional ? (
             <input
@@ -2791,7 +2822,7 @@ function QuoteEditorContent({
           currency={p.currency}
           cents={p.workspace_settings?.money?.cents}
         />
-      </Row>
+      </div>
     );
   }
   return (
