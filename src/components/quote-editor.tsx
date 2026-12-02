@@ -294,6 +294,7 @@ function QuoteEditorContent({
     ),
     [phoneDrawer, setDrawer] = useState(false),
     [expandedItem, setExpandedItem] = useState<string | null>(null),
+    phoneTappedLine = useRef<string | null>(null),
     [itemDetails, setItemDetails] = useState<string | null>(null),
     [reference, setReference] = useState(false),
     [search, setSearch] = useState(""),
@@ -422,6 +423,18 @@ function QuoteEditorContent({
     );
     return () => clearTimeout(timer);
   }, [tab, pdfPreview.visualKey]);
+  useEffect(() => {
+    // "Tap again to edit" only counts two taps in a row on the same line.
+    const reset = (event: PointerEvent) => {
+      const line = (event.target as Element | null)?.closest<HTMLElement>(
+        ".quote-line-editable",
+      );
+      if (line?.dataset.itemId !== phoneTappedLine.current)
+        phoneTappedLine.current = null;
+    };
+    document.addEventListener("pointerdown", reset, true);
+    return () => document.removeEventListener("pointerdown", reset, true);
+  }, []);
   const openTools = (nextTab: string) => {
     setTab(nextTab);
     if (!panels.phone) {
@@ -2764,6 +2777,13 @@ function QuoteEditorContent({
         title="Edit in Quote"
         onClick={(event) => {
           if ((event.target as HTMLElement).closest("input,button,a")) return;
+          // On phones the Quote sheet covers the page, so the first tap only
+          // selects the block; a second tap on the same line opens it.
+          if (panels.phone && phoneTappedLine.current !== i.id) {
+            phoneTappedLine.current = i.id;
+            return;
+          }
+          phoneTappedLine.current = null;
           openTools("Quote");
           setExpandedItem(i.id);
         }}
