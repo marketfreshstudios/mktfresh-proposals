@@ -357,11 +357,22 @@ test("editor UX evidence and interactions", async ({ page, context }) => {
       page.getByRole("textbox", { name: "Clause body", exact: true }),
     ).toHaveText("Only applies when that product is selected.");
     await page.keyboard.press("Escape");
-    // The complete option card is a labelled touch target, not only its small radio.
-    await page
-      .locator(".document-quote label.flow-quote-line")
-      .filter({ hasText: alternative.name })
-      .click();
+    // Clicking a line opens it in the Quote panel; its radio sets the default.
+    const line = page
+      .locator(".document-quote .flow-quote-line")
+      .filter({ hasText: alternative.name });
+    await line.locator(".flow-line-title").first().click();
+    await expect(
+      page.locator(`.quote-row[data-item-id="${alternative.id}"]`),
+    ).toHaveAttribute("data-expanded", "true");
+    if (process.env.QUOTE_CLICK_CAPTURE === "1") {
+      const { mkdirSync } = await import("node:fs");
+      mkdirSync("docs/screenshots/quote-line-click", { recursive: true });
+      await page.screenshot({
+        path: "docs/screenshots/quote-line-click/opened-in-panel.png",
+      });
+    }
+    await line.locator("input").click();
     await expect
       .poll(
         () =>
@@ -369,8 +380,9 @@ test("editor UX evidence and interactions", async ({ page, context }) => {
       )
       .toBe(true);
     await page
-      .locator(".document-quote label.flow-quote-line")
+      .locator(".document-quote .flow-quote-line")
       .filter({ hasText: quote[0].name })
+      .locator("input")
       .click();
     await expect
       .poll(

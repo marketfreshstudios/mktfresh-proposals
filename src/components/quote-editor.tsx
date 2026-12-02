@@ -2754,9 +2754,20 @@ function QuoteEditorContent({
   }
   function documentItem(i: QuoteItem) {
     const active = !i.optional || i.default_selected;
-    const Row = i.optional ? "label" : "div";
     return (
-      <Row className={`flow-quote-line ${active ? "selected" : ""}`}>
+      // Clicking a line opens it in the Quote panel (owner, 2 Dec). The
+      // checkbox still sets the default selection; keyboard users have the
+      // pricing block's Edit quote button.
+      <div
+        className={`flow-quote-line quote-line-editable ${active ? "selected" : ""}`}
+        data-item-id={i.id}
+        title="Edit in Quote"
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("input,button,a")) return;
+          openTools("Quote");
+          setExpandedItem(i.id);
+        }}
+      >
         <span className="quote-control-slot">
           {i.optional ? (
             <input
@@ -2791,7 +2802,7 @@ function QuoteEditorContent({
           currency={p.currency}
           cents={p.workspace_settings?.money?.cents}
         />
-      </Row>
+      </div>
     );
   }
   return (
