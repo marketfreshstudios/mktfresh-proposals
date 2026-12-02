@@ -141,6 +141,9 @@ export function quoteSublines(
         qbo_item_ref: s.qbo_item_ref,
         pricing_item_id: i.pricing_item_id,
         custom_family_id: i.custom_family_id,
+        ...(i.bill_manually && s.interval !== "one_time"
+          ? { bill_manually: true as const }
+          : {}),
         optional: i.optional,
         selected: selected(i),
         group: null,

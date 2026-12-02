@@ -269,9 +269,13 @@ export function readiness(
       );
 
     if (l.interval !== "one_time") {
-      if (!l.stripe_lookup_key && !l.custom_family_id)
+      if (l.bill_manually)
+        warnings.push(`${l.name}: bill this manually; Stripe won't charge it`);
+      // Custom lines bill under a category (Custom Services by default);
+      // a catalog product needs its Stripe price.
+      else if (l.pricing_item_id && !l.stripe_lookup_key)
         errors.push(
-          `${l.name}: recurring line needs a catalog product or a billing category`,
+          `${l.name}: catalog product has no Stripe price. Map it, or set it to Bill manually.`,
         );
       if (
         l.stripe_lookup_key &&

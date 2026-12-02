@@ -938,7 +938,32 @@ export function QuoteItemsPanel({
                 </Select>
               </Field>
             ) : null}
+            {itemDetails === i.id &&
+              i.sublines.some((s) => s.interval !== "one_time") && (
+                <Field
+                  label="Billing"
+                  hint={
+                    i.bill_manually
+                      ? "Shown in the proposal and totals. Stripe won't charge it; you bill it yourself."
+                      : undefined
+                  }
+                >
+                  <Select
+                    value={i.bill_manually ? "manual" : "stripe"}
+                    onChange={(e) =>
+                      updateItem(i.id, {
+                        bill_manually:
+                          e.target.value === "manual" ? true : undefined,
+                      })
+                    }
+                  >
+                    <option value="stripe">Through Stripe</option>
+                    <option value="manual">Bill manually</option>
+                  </Select>
+                </Field>
+              )}
             {i.source === "custom" &&
+              !i.bill_manually &&
               itemDetails === i.id &&
               i.sublines.some((s) => s.interval !== "one_time") && (
                 <Field label="Bill under">
@@ -954,9 +979,13 @@ export function QuoteItemsPanel({
                       });
                     }}
                   >
-                    <option value="">Choose a billing category</option>
+                    <option value="">Custom Services (default)</option>
                     {categories
-                      .filter((f) => f.active)
+                      .filter(
+                        (f) =>
+                          f.active &&
+                          f.name.trim().toLowerCase() !== "custom services",
+                      )
                       .map((f) => (
                         <option key={f.id} value={f.id}>
                           {f.name}
@@ -985,7 +1014,9 @@ export function QuoteItemsPanel({
               {i.min_term_months && (
                 <p>{i.min_term_months}-month minimum commitment</p>
               )}
-              <pre>{JSON.stringify(i.plan_terms, null, 2)}</pre>
+              {i.plan_terms && (
+                <pre>{JSON.stringify(i.plan_terms, null, 2)}</pre>
+              )}
               <small>Plan terms come from Products.</small>
             </details>
 

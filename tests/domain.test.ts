@@ -150,7 +150,7 @@ describe("proposal lifecycle", () => {
       p.quote = items;
     });
     await expect(service.send(draft.id, staff)).rejects.toThrow(
-      "billing category",
+      "catalog product has no Stripe price",
     );
     await mutate(repo, draft.id, (p) => {
       const items = cloneQuote(p.quote);

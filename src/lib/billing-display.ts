@@ -20,7 +20,10 @@ export function billingDisplay(
   collection: "send_invoice" | "charge_automatically" = "charge_automatically",
 ) {
   const lines = quoteSublines(quote, true),
-    recurring = lines.filter((l) => l.interval !== "one_time"),
+    // Lines billed manually never reach Stripe checkout.
+    recurring = lines.filter(
+      (l) => l.interval !== "one_time" && !l.bill_manually,
+    ),
     sessions = billing.flatMap((b) => (b.requires_checkout ? b.checkout : [])),
     existing = billing.flatMap((b) => b.added_existing);
   const resolve = (group: BillingGroup, fallback: BillingLine[]) => {

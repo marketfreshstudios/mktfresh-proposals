@@ -586,7 +586,7 @@ export async function executeStripeWebhook(
     const line = billingLines(p.versions.at(-1)!.quote).find(
       (l) =>
         l.schedule &&
-        (l.stripe_lookup_key ?? `custom:${l.custom_family_id}`) ===
+        (l.stripe_lookup_key ?? `custom:${l.custom_family_id ?? "default"}`) ===
           sub.metadata.plan,
     );
     if (line && ownsCreatedStripeSubscription(link, sub.id))

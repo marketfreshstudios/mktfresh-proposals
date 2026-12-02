@@ -134,7 +134,12 @@ import {
 } from "../lib/proposal-state";
 import type { ProposalAction } from "../lib/proposal-actions";
 import type { ClientBilling } from "../lib/client-billing";
-import { selected, orderedItems, quoteRange } from "../lib/quote-model";
+import {
+  selected,
+  orderedItems,
+  quoteRange,
+  quoteSublines,
+} from "../lib/quote-model";
 import { totals, renderBlocks, variables } from "../lib/presentation";
 import { fontCss } from "../lib/proposal-fonts";
 import { eventLabel } from "../lib/event-label";
@@ -2633,6 +2638,12 @@ export function RecordV4({
   const displayQuote = editsNotLive ? p.quote : (v?.quote ?? p.quote);
   const displayedTotals = totals(displayQuote);
   const billable = totals(v?.quote ?? p.quote);
+  // Recurring lines staff bill themselves; Stripe never charges them.
+  const recurringLines = quoteSublines(v?.quote ?? p.quote, true).filter(
+      (l) => l.interval !== "one_time",
+    ),
+    manualLines = recurringLines.filter((l) => l.bill_manually),
+    stripeLines = recurringLines.filter((l) => !l.bill_manually);
   const qbo = p.billing_links.find((link) => link.provider === "qbo");
   const recurringAmount = [
     billable.monthly_total
@@ -2739,8 +2750,7 @@ export function RecordV4({
     native &&
     (stripe
       ? !stripe.metadata?.skipped
-      : !!data.connections?.stripe &&
-        !!(billable.monthly_total || billable.yearly_total));
+      : !!data.connections?.stripe && stripeLines.length > 0);
   const qboIntegrated =
     native &&
     (qbo
@@ -2756,6 +2766,7 @@ export function RecordV4({
       !!job.last_error,
   );
   const showBilling =
+    (native && manualLines.length > 0) ||
     needsLink ||
     billingIntegrated ||
     manual ||
@@ -3803,6 +3814,7 @@ export function RecordV4({
         Billing
       </StaffSectionHeading>
       {(needsLink ||
+        manualLines.length > 0 ||
         stripeIntegrated ||
         invoiceWaiting ||
         qboIntegrated ||
@@ -3810,6 +3822,19 @@ export function RecordV4({
         markAsInvoiced) && (
         <div className="card record-billing-card">
           <dl>
+            {manualLines.length > 0 && (
+              <RecordBillingRow
+                label="Bill manually"
+                end={<span className="pill neutral">Not in Stripe</span>}
+              >
+                {manualLines
+                  .map(
+                    (l) =>
+                      `${l.name} | ${money(l.amount * l.qty, p.currency)}/${l.interval === "year" ? "yr" : "mo"}`,
+                  )
+                  .join("; ")}
+              </RecordBillingRow>
+            )}
             {(stripeIntegrated || needsLink) && (
               <RecordBillingRow
                 label={

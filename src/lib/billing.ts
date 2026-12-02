@@ -152,8 +152,15 @@ export async function bill(
     localLegacyItems?: boolean;
   },
 ): Promise<BillingLink> {
-  const lines = billingLines(p.versions.at(-1)!.quote).filter((l) =>
-    provider === "qbo" ? l.interval === "one_time" : l.interval !== "one_time",
+  const all = billingLines(p.versions.at(-1)!.quote);
+  // Recurring lines marked "Bill manually" stay out of Stripe.
+  const manual = all.filter(
+    (l) => l.interval !== "one_time" && l.bill_manually,
+  );
+  const lines = all.filter((l) =>
+    provider === "qbo"
+      ? l.interval === "one_time"
+      : l.interval !== "one_time" && !l.bill_manually,
   );
   const previous = p.billing_links.find((x) => x.provider === provider);
   if (previous?.status === "succeeded") return previous;
@@ -166,7 +173,12 @@ export async function bill(
     return {
       ...base,
       status: "succeeded",
-      metadata: { skipped: "No selected items" },
+      metadata: {
+        skipped: manual.length ? "Billed manually" : "No selected items",
+        ...(provider === "stripe" && manual.length
+          ? { manual_line_ids: manual.map((l) => l.id) }
+          : {}),
+      },
     };
   const workspace = quickbooks?.workspace ?? p.workspace_settings;
   const pendingInvoice =
@@ -326,6 +338,8 @@ export async function bill(
       metadata.client_return_url = proposalLink(p);
     }
     metadata.proposal_title = p.title;
+    if (provider === "stripe" && manual.length)
+      metadata.manual_line_ids = manual.map((l) => l.id);
     metadata.currency = p.currency.toLowerCase();
     metadata.schedules = lines
       .filter((l) => l.schedule)
