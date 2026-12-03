@@ -156,14 +156,50 @@ async function refresh(token: string) {
     });
   return result;
 }
+/** Swaps the browser's token for a new one after a change to what the token
+ * carries (email, the banner preference), so page loads, which read the token,
+ * see the change at once. */
+export async function renewStaffSession(request: Request) {
+  const token = readCookie(request, STAFF_REFRESH_COOKIE);
+  if (!token || request.headers.get("authorization")) return;
+  const session = await refresh(token);
+  responseCookies.set(
+    request,
+    staffCookiePair(session.access_token, session.refresh_token),
+  );
+}
 export type StaffCredentials = {
   user: User;
   access_token: string;
   refresh_token?: string;
   browser: boolean;
 };
+/** Checks the token's signature here with Auth's public key (cached per server
+ * instance), without a call to Auth. The caller still checks the session in
+ * the database (staff_session_security), so a signed-out or revoked session
+ * is refused at once. Tokens Auth can't sign with a public key fall back to
+ * getUser inside getClaims. */
+async function localUser(access_token: string) {
+  const { data, error } = await supabase().auth.getClaims(access_token);
+  if (error || !data?.claims?.sub) return { user: null, error };
+  const c = data.claims as Record<string, unknown> & { sub: string };
+  return {
+    user: {
+      id: c.sub,
+      aud: String(c.aud ?? "authenticated"),
+      role: c.role as string | undefined,
+      email: c.email as string | undefined,
+      phone: c.phone as string | undefined,
+      app_metadata: (c.app_metadata ?? {}) as User["app_metadata"],
+      user_metadata: (c.user_metadata ?? {}) as User["user_metadata"],
+      created_at: "",
+    } as User,
+    error: null,
+  };
+}
 export async function staffCredentials(
   request: Request,
+  options: { local?: boolean } = {},
 ): Promise<StaffCredentials> {
   const authorization = request.headers.get("authorization");
   const browser = !authorization;
@@ -177,7 +213,12 @@ export async function staffCredentials(
     if ((!access_token && !refresh_token) || !process.env.SUPABASE_URL)
       throw new StaffSessionExpired();
     if (access_token) {
-      const { data, error } = await supabase().auth.getUser(access_token);
+      const { data, error } = options.local
+        ? await localUser(access_token).then((r) => ({
+            data: { user: r.user },
+            error: r.error,
+          }))
+        : await supabase().auth.getUser(access_token);
       if (!error && data.user)
         return { user: data.user, access_token, refresh_token, browser };
       if (error && retryable(error))

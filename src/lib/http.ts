@@ -118,6 +118,7 @@ import {
   clearStaffCookies,
   withStaffCookies,
   revokeStaffSession,
+  renewStaffSession,
 } from "./staff-session";
 import { HeaderFooterSettingsSchema, TemplateBandsSchema } from "./page-bands";
 import {
@@ -592,7 +593,10 @@ async function handleRoute(
     }
     if (path.join("/") === "auth/confirm-email" && method === "POST") {
       check(sameOrigin(req), "Same-origin request required", 403);
-      return json(await confirmStaffEmailChange(req, await body(req)));
+      const confirmed = await confirmStaffEmailChange(req, await body(req));
+      // The kept session's token still names the old address until renewed.
+      if (confirmed.signed_in) await renewStaffSession(req).catch(() => {});
+      return json(confirmed);
     }
     if (
       path[0] === "auth" &&
@@ -1219,6 +1223,7 @@ async function handleRoute(
     if (path.join("/") === "auth/staff-home-banner" && method === "POST") {
       check(sameOrigin(req), "Same-origin request required", 403);
       await dismissStaffHomeBanner(user);
+      await renewStaffSession(req).catch(() => {});
       return json({ dismissed: true });
     }
     if (path[0] === "account" && path[1] === "security") {

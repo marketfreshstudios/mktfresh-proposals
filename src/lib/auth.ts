@@ -90,7 +90,11 @@ async function checkStaff(request: Request): Promise<StaffActor> {
       staff_name: await localDisplayName(),
       staff_email: "staff@example.test",
     };
-  const credentials = await staffCredentials(request),
+  // Page loads verify the token here; saves and actions also ask Auth, so
+  // anything that records who acted (signatures, sends) uses fresh details.
+  const credentials = await staffCredentials(request, {
+      local: ["GET", "HEAD"].includes(request.method),
+    }),
     user = credentials.user;
   const member = {
     data: await validateStaffMembership(user, credentials.access_token, {
