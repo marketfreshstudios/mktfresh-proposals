@@ -1,3 +1,4 @@
+import { syncStripeClients } from "./stripe-client-sync";
 import {
   linkStripeSubscription,
   stripeSubscriptionOptions,
@@ -1188,6 +1189,16 @@ async function handleRoute(
         // Finish card setups whose Stripe webhook never arrived (the client
         // paid, then closed the tab before returning).
         const stripe = rt.worker.providers.stripe;
+        // Keep Clients in step with Stripe subscriptions (owner, 2 Dec).
+        if (stripe instanceof StripeProvider)
+          await syncStripeClients(
+            rt.repo,
+            stripe.api,
+            undefined,
+            "plans",
+          ).catch(() => {
+            console.error("Unable to sync clients from Stripe");
+          });
         if (stripe instanceof StripeProvider) {
           const recent = Date.now() - 30 * 86400000;
           for (const p of await rt.repo.list()) {
@@ -2079,6 +2090,17 @@ async function handleRoute(
             : undefined,
         ),
       );
+    }
+    if (
+      method === "POST" &&
+      path[0] === "clients" &&
+      path[1] === "stripe-sync" &&
+      path.length === 2
+    ) {
+      check(sameOrigin(req), "Same-origin request required", 403);
+      const stripe = rt.worker.providers.stripe;
+      check(stripe instanceof StripeProvider, "Connect Stripe first", 409);
+      return json(await syncStripeClients(rt.repo, stripe.api, user));
     }
     if (method === "GET" && path[0] === "clients" && path[2] === "billing") {
       const client = (

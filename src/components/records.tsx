@@ -1,4 +1,5 @@
 "use client";
+import type { StripeClientSyncResult } from "../lib/stripe-client-sync";
 import { AI_REVIEW_MESSAGE } from "../lib/quote";
 import { declineSummary } from "../lib/decline-reasons";
 import { NewLink, useReadOnly } from "./workspace-plan";
@@ -4764,6 +4765,51 @@ function ClientDetailHeader({
   );
 }
 
+function StripeImportSummary({ result }: { result: StripeClientSyncResult }) {
+  const count = (n: number, one: string, many: string) =>
+    `${n} ${n === 1 ? one : many}`;
+  return (
+    <div className="stripe-import-summary stack">
+      <ul className="stripe-import-counts">
+        <li>
+          {count(result.created, "new client added", "new clients added")}
+        </li>
+        <li>
+          {count(
+            result.linked,
+            "existing client linked",
+            "existing clients linked",
+          )}
+        </li>
+        <li>{count(result.updated, "plan updated", "plans updated")}</li>
+      </ul>
+      {result.review.length > 0 && (
+        <section aria-labelledby="stripe-import-review">
+          <h3 id="stripe-import-review">
+            {count(
+              result.review.length,
+              "customer to review",
+              "customers to review",
+            )}
+          </h3>
+          <ul className="stripe-import-review">
+            {result.review.map((r) => (
+              <li key={r.customer_id}>
+                <strong>{r.name}</strong>
+                {r.email && <span>{r.email}</span>}
+                <span className="muted">{r.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="muted">
+        Yeswell checks Stripe every hour and keeps these clients&apos; plans up
+        to date. New Stripe customers are added only when you import.
+      </p>
+    </div>
+  );
+}
 export function ClientsV4({
   data,
   selected,
@@ -4795,8 +4841,26 @@ export function ClientsV4({
       initialView === "archived" ? "archived" : "all",
     ),
     [busy, setBusy] = useState(false),
+    [syncing, setSyncing] = useState(false),
+    [syncResult, setSyncResult] = useState<StripeClientSyncResult | null>(null),
     money = useMoney();
   const clientActions = useRef<HTMLButtonElement>(null);
+  async function importFromStripe() {
+    setSyncing(true);
+    setError("");
+    try {
+      setSyncResult(
+        await api<StripeClientSyncResult>("/api/clients/stripe-sync", {
+          method: "POST",
+        }),
+      );
+      await onRefresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to import from Stripe");
+    } finally {
+      setSyncing(false);
+    }
+  }
   useEffect(() => {
     if (!client) return;
     let active = true;
@@ -4842,14 +4906,30 @@ export function ClientsV4({
       <section className="clients-v4 clients-directory-v4 stack">
         <header className="directory-heading">
           <h1 className="t-page-title">Clients</h1>
-          <Button
-            className="action"
-            onClick={() => setNewClient(true)}
-            disabled={readOnly}
-          >
-            New client
-          </Button>
+          <div className="directory-actions">
+            {data?.connections?.stripe && (
+              <Button
+                onClick={importFromStripe}
+                busy={syncing}
+                disabled={readOnly}
+              >
+                Import from Stripe
+              </Button>
+            )}
+            <Button
+              className="action"
+              onClick={() => setNewClient(true)}
+              disabled={readOnly}
+            >
+              New client
+            </Button>
+          </div>
         </header>
+        {error && !client && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
         <div className="list-tools">
           <label className="search-field">
             <Icon name="search" />
@@ -4899,7 +4979,7 @@ export function ClientsV4({
         ) : (
           <StaffTable className="client-directory client-table">
             <StaffTableHead className="client-table-head">
-              {["Client", "Contact", "Proposals", "Billing"].map((label) => (
+              {["Client", "Contact", "Proposals", "Plan"].map((label) => (
                 <span key={label}>{label}</span>
               ))}
             </StaffTableHead>
@@ -4950,14 +5030,16 @@ export function ClientsV4({
                     {c.first_name} {c.last_name}
                   </span>
                   <span data-label="Proposals">{proposalStatus}</span>
-                  <span data-label="Billing">
-                    <span
-                      className={`pill ${c.stripe_customer_id ? "info" : "neutral"}`}
-                    >
-                      {c.stripe_customer_id
-                        ? "Stripe linked"
-                        : "Not billed through Stripe"}
-                    </span>
+                  <span data-label="Plan" className="client-plan">
+                    {c.stripe_plans?.length ? (
+                      c.stripe_plans.map((plan) => plan.name).join(" | ")
+                    ) : (
+                      <span className="muted">
+                        {c.stripe_customer_id
+                          ? "No current plan"
+                          : "Not billed through Stripe"}
+                      </span>
+                    )}
                   </span>
                 </article>
               );
@@ -4966,6 +5048,19 @@ export function ClientsV4({
               <StaffTableEmpty>No clients match this view.</StaffTableEmpty>
             )}
           </StaffTable>
+        )}
+        {syncResult && (
+          <Sheet
+            title="Imported from Stripe"
+            onClose={() => setSyncResult(null)}
+          >
+            <StripeImportSummary result={syncResult} />
+            <DialogActions>
+              <Button className="action" onClick={() => setSyncResult(null)}>
+                Done
+              </Button>
+            </DialogActions>
+          </Sheet>
         )}
         {newClient && (
           <CreateClientModal

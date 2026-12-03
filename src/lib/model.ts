@@ -5,6 +5,15 @@ import type { Columns } from "./columns";
 import type { StyleOverrides, ResolvedStyles } from "./proposal-styles";
 import type { WorkspaceSettings } from "./workspace";
 import { z } from "zod";
+export const StripePlanSchema = z.object({
+  name: z.string().max(300),
+  amount: z.number().int(),
+  currency: z.string().max(10),
+  interval: z.string().max(20),
+  interval_count: z.number().int().positive(),
+  status: z.string().max(40),
+});
+export type StripePlan = z.infer<typeof StripePlanSchema>;
 export const ClientSchema = z.object({
   id: z.string().uuid(),
   company: z.string().min(1).max(200),
@@ -23,6 +32,10 @@ export const ClientSchema = z.object({
   notes: z.string().max(10000).default(""),
   qbo_customer_id: z.string().nullable().default(null),
   stripe_customer_id: z.string().nullable().default(null),
+  /** What this client pays for in Stripe, as of stripe_synced_at. Written
+   * only by the Stripe client sync; client saves keep the stored value. */
+  stripe_plans: z.array(StripePlanSchema).optional(),
+  stripe_synced_at: z.string().optional(),
 });
 export type Client = z.infer<typeof ClientSchema> & {
   archived_at?: string | null;

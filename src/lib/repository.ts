@@ -195,6 +195,8 @@ type ReportFactRequest = Partial<
 >;
 
 /** Types, one event id or one entity id: at least one narrows the read. */
+/** The hourly Stripe client sync links customers it finds by exact email. */
+export const STRIPE_SYNC_ACTOR = "system:stripe-sync";
 export type WorkspaceEventFilter =
   | { types: string[]; id?: string; entityId?: string }
   | { types?: undefined; id?: string; entityId: string };
@@ -795,7 +797,7 @@ export class MemoryRepository implements Repository {
     customer: string | null,
     actor: Actor,
   ) {
-    if (!actor.actor.startsWith("staff:"))
+    if (!actor.actor.startsWith("staff:") && actor.actor !== STRIPE_SYNC_ACTOR)
       throw new AppError(403, "Staff authorization required");
     const client = this.catalog.get("clients")?.get(id) as Client | undefined;
     if (!client) throw new AppError(404, "Client not found");
@@ -1866,7 +1868,7 @@ export class SupabaseRepository implements Repository {
     customer: string | null,
     actor: Actor,
   ) {
-    if (!actor.actor.startsWith("staff:"))
+    if (!actor.actor.startsWith("staff:") && actor.actor !== STRIPE_SYNC_ACTOR)
       throw new AppError(403, "Staff authorization required");
     const { error } = await this.db.rpc("link_client_stripe", {
       target_workspace: this.workspaceId,
