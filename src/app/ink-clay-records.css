@@ -3736,3 +3736,42 @@
   background: var(--st-review-soft);
   color: var(--st-review-ink);
 }
+/* Clients: Import from Stripe beside New client, and its summary sheet. */
+.directory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.client-plan {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stripe-import-counts,
+.stripe-import-review {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+.stripe-import-summary h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+.stripe-import-review li {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 699px) {
+  .directory-heading:has(.directory-actions) {
+    flex-wrap: wrap;
+  }
+  .directory-heading .directory-actions {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+}

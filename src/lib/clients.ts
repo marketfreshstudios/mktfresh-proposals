@@ -53,7 +53,14 @@ export async function saveClient(
     }),
   }).parse(candidate);
   client.email = client.email.trim().toLowerCase();
-  const existing = (await repo.entities<Client>("clients")).find(
+  const clients = await repo.entities<Client>("clients");
+  // Plans come from Stripe; a client save keeps what the sync stored.
+  const stored = clients.find((c) => c.id === client.id);
+  client.stripe_plans = stored?.stripe_plans;
+  client.stripe_synced_at = stored?.stripe_synced_at;
+  if (!client.stripe_plans) delete client.stripe_plans;
+  if (!client.stripe_synced_at) delete client.stripe_synced_at;
+  const existing = clients.find(
     (c) =>
       c.id !== client.id &&
       c.email.toLowerCase() === client.email.toLowerCase(),
