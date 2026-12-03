@@ -90,7 +90,11 @@ async function checkStaff(request: Request): Promise<StaffActor> {
       staff_name: await localDisplayName(),
       staff_email: "staff@example.test",
     };
-  const credentials = await staffCredentials(request),
+  // Page loads verify the token here; saves and actions also ask Auth, so
+  // anything that records who acted (signatures, sends) uses fresh details.
+  const credentials = await staffCredentials(request, {
+      local: ["GET", "HEAD"].includes(request.method),
+    }),
     user = credentials.user;
   const member = {
     data: await validateStaffMembership(user, credentials.access_token, {
@@ -109,6 +113,19 @@ async function checkStaff(request: Request): Promise<StaffActor> {
     staff_home_banner_dismissed:
       user.app_metadata?.[staffHomeBannerPreference] === true,
   };
+}
+/** Page loads read the token, which can predate a dismissal made on another
+ * device; the Home banner reads Auth's current value instead. Only Staff
+ * members see the banner, so owners skip the lookup. */
+export async function staffHomeBannerDismissed(user: StaffActor) {
+  if (user.staff_role !== "member" || !user.actor.startsWith("staff:"))
+    return user.staff_home_banner_dismissed;
+  if (!process.env.SUPABASE_URL) return user.staff_home_banner_dismissed;
+  const { data, error } = await supabase().auth.admin.getUserById(
+    user.actor.slice("staff:".length),
+  );
+  if (error || !data.user) return user.staff_home_banner_dismissed;
+  return data.user.app_metadata?.[staffHomeBannerPreference] === true;
 }
 export async function dismissStaffHomeBanner(user: StaffActor) {
   if (user.staff_role !== "member")

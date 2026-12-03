@@ -1,3 +1,4 @@
+import { claimsFrom } from "./claims-mock";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
 const state = vi.hoisted(() => ({
@@ -243,6 +244,9 @@ vi.mock("../src/lib/repository", async (original) => ({
       return { data: null, error: null };
     },
     auth: {
+      getClaims(access: string) {
+        return claimsFrom((t) => this.getUser(t))(access);
+      },
       getUser: async (access: string) => {
         try {
           const sid = JSON.parse(

@@ -29,6 +29,21 @@ export async function validateStaffMembership(
   } = {},
 ) {
   const db = supabase();
+  // Existing tokens are valid JWTs at Auth but may outlive a revoked Auth session.
+  const id = sessionId(access);
+  // The staff record and the session check don't depend on each other.
+  // Supabase queries run when awaited; .then starts this one now.
+  const security = id
+    ? db
+        .rpc("staff_session_security", {
+          target_user: user.id,
+          target_session: id,
+        })
+        .then(
+          (result) => result,
+          (error: unknown) => ({ data: null, error }),
+        )
+    : null;
   const { data, error } = await db
     .from("staff_users")
     .select(
@@ -45,14 +60,9 @@ export async function validateStaffMembership(
     "Accept your invitation before signing in",
     403,
   );
-  // Existing tokens are valid JWTs at Auth but may outlive a revoked Auth session.
-  const id = sessionId(access);
   if (id || data.session_version > 0 || process.env.APP_MODE !== "local") {
-    if (!id) throw new StaffSessionExpired();
-    const result = await db.rpc("staff_session_security", {
-      target_user: user.id,
-      target_session: id,
-    });
+    if (!id || !security) throw new StaffSessionExpired();
+    const result = await security;
     if (result.error) throw new AppError(503, "Unable to verify staff session");
     if (result.data === "two_step" && !options.twoStep)
       throw new StaffSecurityRequired("two-step");

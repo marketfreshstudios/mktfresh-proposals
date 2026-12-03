@@ -118,6 +118,7 @@ import {
   clearStaffCookies,
   withStaffCookies,
   revokeStaffSession,
+  renewStaffSession,
 } from "./staff-session";
 import { HeaderFooterSettingsSchema, TemplateBandsSchema } from "./page-bands";
 import {
@@ -221,6 +222,7 @@ import {
   workspaceStaff,
   updateStaffDisplayName,
   dismissStaffHomeBanner,
+  staffHomeBannerDismissed,
 } from "./auth";
 import { publicRuntime, allRuntimes } from "./runtime";
 import { workspaceRuntime, stripeWebhookWorkspace } from "./workspace-runtime";
@@ -592,7 +594,10 @@ async function handleRoute(
     }
     if (path.join("/") === "auth/confirm-email" && method === "POST") {
       check(sameOrigin(req), "Same-origin request required", 403);
-      return json(await confirmStaffEmailChange(req, await body(req)));
+      const confirmed = await confirmStaffEmailChange(req, await body(req));
+      // The kept session's token still names the old address until renewed.
+      if (confirmed.signed_in) await renewStaffSession(req).catch(() => {});
+      return json(confirmed);
     }
     if (
       path[0] === "auth" &&
@@ -1219,6 +1224,7 @@ async function handleRoute(
     if (path.join("/") === "auth/staff-home-banner" && method === "POST") {
       check(sameOrigin(req), "Same-origin request required", 403);
       await dismissStaffHomeBanner(user);
+      await renewStaffSession(req).catch(() => {});
       return json({ dismissed: true });
     }
     if (path[0] === "account" && path[1] === "security") {
@@ -1430,16 +1436,17 @@ async function handleRoute(
       const settings =
         (await rt.repo.entities<WorkspaceSettings>("workspace_settings"))[0] ??
         null;
-      const [account, members, photos] = await Promise.all([
+      const [account, members, photos, bannerDismissed] = await Promise.all([
         readStaffAccount(rt.repo, user),
         workspaceStaff(user.workspace_id),
         workspaceStaffPhotos(rt.repo),
+        staffHomeBannerDismissed(user),
       ]);
       const defaults = settings
         ? undefined
         : await workspaceDefaults(rt.repo, user);
       return json({
-        user,
+        user: { ...user, staff_home_banner_dismissed: bannerDismissed },
         account,
         app_url: workspaceOrigin(
           (settings ?? defaults)?.workspace_slug ?? null,

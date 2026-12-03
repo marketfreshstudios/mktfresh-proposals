@@ -1,3 +1,4 @@
+import { claimsFrom } from "./claims-mock";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { setup, staff as actor } from "./helpers";
@@ -9,6 +10,7 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   signIn: vi.fn(),
   getUser: vi.fn(),
+  claims: vi.fn(),
   signOut: vi.fn(),
   member: vi.fn(),
   rt: null as any,
@@ -21,7 +23,14 @@ vi.mock("@supabase/supabase-js", () => ({
 vi.mock("../src/lib/repository", async (original) => ({
   ...(await original<typeof import("../src/lib/repository")>()),
   supabase: () => ({
-    auth: { getUser: state.getUser, admin: { signOut: state.signOut } },
+    auth: {
+      getUser: state.getUser,
+      getClaims: (t: string) => {
+        state.claims(t);
+        return claimsFrom((token) => state.getUser(token))(t);
+      },
+      admin: { signOut: state.signOut },
+    },
     rpc: async () => ({ data: "ok", error: null }),
     from: () => {
       const chain = {
@@ -384,4 +393,13 @@ it("a sign-in on another workspace's address is cleared there and never redirect
     "https://bravo.example.test/proposals",
   );
   expect(cleared(away)).toBe(true);
+});
+it("page loads verify the token locally; saves still ask Auth", async () => {
+  const cookies = `proposal_session=${validAccess}; proposal_refresh=${refreshToken}`;
+  const read = await staff(request("proposals", "GET", undefined, cookies));
+  expect(read.actor).toBe("staff:" + state.user.id);
+  expect(state.claims).toHaveBeenCalledOnce();
+  state.claims.mockClear();
+  await staff(request(`proposals/${state.rt.draft.id}`, "PATCH", {}, cookies));
+  expect(state.claims).not.toHaveBeenCalled();
 });
