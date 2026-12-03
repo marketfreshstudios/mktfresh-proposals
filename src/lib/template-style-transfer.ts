@@ -220,13 +220,12 @@ export async function undoTemplateStyles(
   actor: Actor,
 ) {
   check(actor.actor.startsWith("staff:"), "Staff authorization required", 403);
-  const event = (await repo.entities<Audit>("workspace_events")).find(
-    (e) =>
-      e.id === eventId &&
-      e.type === "template_styles_saved_from_proposal" &&
-      e.metadata.proposal_id === id &&
-      e.actor === actor.actor,
-  );
+  const event = (
+    await repo.workspaceEvents<Audit>({
+      types: ["template_styles_saved_from_proposal"],
+      id: eventId,
+    })
+  ).find((e) => e.metadata.proposal_id === id && e.actor === actor.actor);
   check(
     event && Date.now() - Date.parse(event.created_at) <= 5000,
     "Undo is no longer available",
