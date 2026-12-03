@@ -165,6 +165,18 @@ const server = createServer(async (req, res) => {
   }
   if (
     url.pathname.startsWith("/auth/v1/admin/users/") &&
+    req.method === "GET"
+  ) {
+    const id = url.pathname.split("/").at(-1);
+    const target = Object.values(staffAccounts).find(
+      (account) => account.id === id,
+    );
+    if (token !== "local-auth-fixture-service")
+      return json({ message: "Not allowed" }, 403);
+    return target ? json(target) : json({ message: "User not found" }, 404);
+  }
+  if (
+    url.pathname.startsWith("/auth/v1/admin/users/") &&
     req.method === "PUT"
   ) {
     const id = url.pathname.split("/").at(-1);

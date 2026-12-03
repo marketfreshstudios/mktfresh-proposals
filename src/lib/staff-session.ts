@@ -183,6 +183,11 @@ async function localUser(access_token: string) {
   const { data, error } = await supabase().auth.getClaims(access_token);
   if (error || !data?.claims?.sub) return { user: null, error };
   const c = data.claims as Record<string, unknown> & { sub: string };
+  // Staff identity needs the email; a token without one is checked with Auth.
+  if (typeof c.email !== "string" || !c.email) {
+    const full = await supabase().auth.getUser(access_token);
+    return { user: full.data.user, error: full.error };
+  }
   return {
     user: {
       id: c.sub,

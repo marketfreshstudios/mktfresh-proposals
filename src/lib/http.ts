@@ -222,6 +222,7 @@ import {
   workspaceStaff,
   updateStaffDisplayName,
   dismissStaffHomeBanner,
+  staffHomeBannerDismissed,
 } from "./auth";
 import { publicRuntime, allRuntimes } from "./runtime";
 import { workspaceRuntime, stripeWebhookWorkspace } from "./workspace-runtime";
@@ -1435,16 +1436,17 @@ async function handleRoute(
       const settings =
         (await rt.repo.entities<WorkspaceSettings>("workspace_settings"))[0] ??
         null;
-      const [account, members, photos] = await Promise.all([
+      const [account, members, photos, bannerDismissed] = await Promise.all([
         readStaffAccount(rt.repo, user),
         workspaceStaff(user.workspace_id),
         workspaceStaffPhotos(rt.repo),
+        staffHomeBannerDismissed(user),
       ]);
       const defaults = settings
         ? undefined
         : await workspaceDefaults(rt.repo, user);
       return json({
-        user,
+        user: { ...user, staff_home_banner_dismissed: bannerDismissed },
         account,
         app_url: workspaceOrigin(
           (settings ?? defaults)?.workspace_slug ?? null,
