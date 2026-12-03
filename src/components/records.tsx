@@ -4804,7 +4804,8 @@ function StripeImportSummary({ result }: { result: StripeClientSyncResult }) {
         </section>
       )}
       <p className="muted">
-        Yeswell checks Stripe every hour and keeps these plans up to date.
+        Yeswell checks Stripe every hour and keeps these clients&apos; plans up
+        to date. New Stripe customers are added only when you import.
       </p>
     </div>
   );

@@ -137,6 +137,26 @@ it("imports current subscribers, links exact email matches and lists unclear one
   );
   expect(clients.some((c) => c.email === "gone@x.test")).toBe(false);
 
+  // The hourly run only refreshes linked clients: it never adds or links.
+  const before = (await repo.entities<Client>("clients")).length;
+  const hourly = await syncStripeClients(
+    repo,
+    fakeStripe([
+      sub(
+        "sub_7",
+        { id: "cus_later", email: "new@later.test", name: "Later Co" },
+        "active",
+        [item("si_7", "prod_host", 2500)],
+      ),
+    ]),
+    undefined,
+    "plans",
+  );
+  expect(hourly).toMatchObject({ created: 0, linked: 0, review: [] });
+  expect((await repo.entities<Client>("clients")).length).toBe(before);
+  // Restore the plans that run cleared (no current subscriptions in that fake).
+  await syncStripeClients(repo, api, undefined, "plans");
+
   // A client edit keeps the plans; a second run changes nothing.
   await saveClient(repo, { ...birch, notes: "Edited", stripe_plans: [] });
   const edited = (await repo.entities<Client>("clients")).find(

@@ -1186,7 +1186,12 @@ async function handleRoute(
         const stripe = rt.worker.providers.stripe;
         // Keep Clients in step with Stripe subscriptions (owner, 2 Dec).
         if (stripe instanceof StripeProvider)
-          await syncStripeClients(rt.repo, stripe.api).catch(() => {
+          await syncStripeClients(
+            rt.repo,
+            stripe.api,
+            undefined,
+            "plans",
+          ).catch(() => {
             console.error("Unable to sync clients from Stripe");
           });
         if (stripe instanceof StripeProvider) {

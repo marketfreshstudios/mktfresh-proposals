@@ -142,6 +142,9 @@ export async function syncStripeClients(
   repo: Repository,
   api: StripeTransport,
   actor: Actor = stripeSyncActor,
+  /** "plans" only refreshes clients already linked (the hourly run); adding
+   * and linking clients happens only when staff click Import (owner, 2 Dec). */
+  mode: "import" | "plans" = "import",
 ): Promise<StripeClientSyncResult> {
   const synced_at = new Date().toISOString();
   const customers = await stripeCustomers(
@@ -187,6 +190,7 @@ export async function syncStripeClients(
       if (await writePlans(linked, plans)) result.updated++;
       continue;
     }
+    if (mode === "plans") continue;
     const email = customer.email?.trim().toLowerCase();
     if (!email) {
       review(customer, "No email in Stripe");
