@@ -177,6 +177,10 @@ export interface Repository {
   list(search?: string): Promise<Proposal[]>;
   save(p: Proposal, expected: number): Promise<void>;
   entities<T>(table: EntityTable): Promise<T[]>;
+  /** Workspace events of the given types (and, optionally, one id or one
+   * entity), filtered by the database. Use it instead of reading the whole
+   * log: hourly document snapshots make that log large. */
+  workspaceEvents<T>(filter: WorkspaceEventFilter): Promise<T[]>;
   providerAction<T>(id: string): Promise<T | null>;
   providerCredential<T>(id: string): Promise<T | null>;
   replaceProviderCredential<T extends { id: string }>(
@@ -190,6 +194,20 @@ type ReportFactRequest = Partial<
   Record<"sections" | "questions" | "values" | "billing", string[]>
 >;
 
+/** Types, one event id or one entity id: at least one narrows the read. */
+export type WorkspaceEventFilter =
+  | { types: string[]; id?: string; entityId?: string }
+  | { types?: undefined; id?: string; entityId: string };
+function eventMatches(
+  e: { id?: string; type?: string; metadata?: { entity_id?: unknown } },
+  f: WorkspaceEventFilter,
+) {
+  return (
+    (!f.types || f.types.includes(e.type ?? "")) &&
+    (f.id === undefined || e.id === f.id) &&
+    (f.entityId === undefined || e.metadata?.entity_id === f.entityId)
+  );
+}
 export class MemoryRepository implements Repository {
   constructor(public readonly workspaceId = LOCAL_WORKSPACE_ID) {}
   // Locks are presence only: kept in memory, never persisted.
@@ -985,6 +1003,13 @@ export class MemoryRepository implements Repository {
       ...(this.catalog.get(table)?.values() ?? []),
     ]) as T[];
   }
+  async workspaceEvents<T>(filter: WorkspaceEventFilter) {
+    return (
+      await this.entities<Parameters<typeof eventMatches>[0]>(
+        "workspace_events",
+      )
+    ).filter((e) => eventMatches(e, filter)) as T[];
+  }
   async providerAction<T>(id: string) {
     return structuredClone(
       this.catalog.get("provider_actions")?.get(id) ?? null,
@@ -1245,6 +1270,10 @@ export class LocalRepository extends MemoryRepository {
   override async entities<T>(t: EntityTable) {
     await this.ready;
     return super.entities<T>(t);
+  }
+  override async workspaceEvents<T>(filter: WorkspaceEventFilter) {
+    await this.ready;
+    return super.workspaceEvents<T>(filter);
   }
   override async providerAction<T>(id: string) {
     await this.ready;
@@ -2019,6 +2048,20 @@ export class SupabaseRepository implements Repository {
           ? ((await this.withWorkspaceSlug(all as never[])) as T[])
           : all;
     }
+  }
+  async workspaceEvents<T>(filter: WorkspaceEventFilter) {
+    if (filter.types && !filter.types.length) return [];
+    let query = this.db
+      .from("workspace_events")
+      .select("data")
+      .eq("workspace_id", this.workspaceId);
+    if (filter.types) query = query.in("data->>type", filter.types);
+    if (filter.id !== undefined) query = query.eq("data->>id", filter.id);
+    if (filter.entityId !== undefined)
+      query = query.eq("data->metadata->>entity_id", filter.entityId);
+    const { data, error } = await query.order("id").limit(5000);
+    if (error) throw error;
+    return (data as { data: T }[]).map((row) => row.data);
   }
   // The address lives on workspaces (unique across workspaces); settings carry
   // a read-only copy so links can be built without another lookup.

@@ -145,12 +145,11 @@ export async function libraryStarterAction(
     after = { ...before, active };
   } else if (action === "undo-reset") {
     const { event_id } = z.object({ event_id: z.uuid() }).strict().parse(input);
-    const event = (await repo.entities<Audit>("workspace_events")).find(
-      (e) =>
-        e.id === event_id &&
-        e.type === "starter_reset" &&
-        e.metadata.entity_id === id,
-    );
+    const [event] = await repo.workspaceEvents<Audit>({
+      types: ["starter_reset"],
+      id: event_id,
+      entityId: id,
+    });
     check(event, "Reset not found", 404);
     check(
       isDeepStrictEqual(

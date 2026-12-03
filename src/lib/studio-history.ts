@@ -24,10 +24,12 @@ export function storedStudioEntity<T extends { id: string }>(value: T): T {
 }
 export const studioRevision = (value: { id: string }) =>
   sha256(canonical(storedStudioEntity(value)));
+export const CONNECTOR_EVENTS = [
+  "connector_template_updated",
+  "connector_saved_block_updated",
+];
 export const connectorEvent = (event: Pick<Audit, "type">) =>
-  ["connector_template_updated", "connector_saved_block_updated"].includes(
-    event.type,
-  );
+  CONNECTOR_EVENTS.includes(event.type);
 export const mayRestore = (event: Audit, actor: Actor) =>
   actor.actor.startsWith("staff:") &&
   (actor.staff_role === "owner" ||
@@ -93,11 +95,12 @@ export async function writeStudioEntity<T extends { id: string }>(
       : null;
   if (linked) value = linked.after as unknown as T;
   const events = options.connector
-    ? await repo.entities<Audit>("workspace_events")
+    ? await repo.workspaceEvents<Audit>({ entityId: value.id })
     : [];
-  const priorTime = events
-    .filter((e) => e.metadata?.entity_id === value.id)
-    .reduce((max, e) => Math.max(max, Date.parse(e.created_at) || 0), 0);
+  const priorTime = events.reduce(
+    (max, e) => Math.max(max, Date.parse(e.created_at) || 0),
+    0,
+  );
   const audit: Audit = {
     id: randomUUID(),
     ...actor,
@@ -152,7 +155,9 @@ export async function studioEntityViews<T extends { id: string }>(
   rows: T[],
   actor?: Actor,
 ) {
-  const changes = (await repo.entities<Audit>("workspace_events"))
+  const changes = (
+    await repo.workspaceEvents<Audit>({ types: CONNECTOR_EVENTS })
+  )
     .filter(
       (e) =>
         connectorEvent(e) &&
@@ -181,9 +186,10 @@ export async function restoreConnectorChange(
   actor: Actor,
 ) {
   check(actor.actor.startsWith("staff:"), "Staff authorization required", 401);
-  const event = (await repo.entities<Audit>("workspace_events")).find(
-    (e) => e.id === id && connectorEvent(e),
-  );
+  const [event] = await repo.workspaceEvents<Audit>({
+    types: CONNECTOR_EVENTS,
+    id,
+  });
   check(event && event.metadata.before, "Previous version not found", 404);
   check(
     mayRestore(event, actor),

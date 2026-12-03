@@ -91,11 +91,12 @@ export async function readFont(
 }
 export async function uploadedFonts(repo: Repository) {
   return (
-    await repo.entities<{ type: string; metadata?: { font?: ProposalFont } }>(
-      "workspace_events",
-    )
+    await repo.workspaceEvents<{
+      type: string;
+      metadata?: { font?: ProposalFont };
+    }>({ types: ["font_uploaded"] })
   )
-    .filter((e) => e.type === "font_uploaded" && e.metadata?.font)
+    .filter((e) => e.metadata?.font)
     .map((e) => FontSchema.parse(e.metadata!.font));
 }
 export async function validateFonts(
