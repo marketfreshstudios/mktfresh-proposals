@@ -435,9 +435,15 @@ it("quote-only MCP edits reopen the quote section while preserving reviewed text
   const { service, repo, draft } = await setup(),
     ai = { ...staff, workspace_id: repo.workspaceId, actor: "ai:Assistant" },
     scopes = ["proposals:read", "proposals:draft"];
+  // The assistant rewrites the text, so those sections wait for review.
   let p = await service.edit(
     draft.id,
-    { revision: draft.revision, content: draft.content },
+    {
+      revision: draft.revision,
+      content: draft.content.map((b) =>
+        b.type === "paragraph" ? { ...b, text: `${b.text} Updated.` } : b,
+      ),
+    },
     ai,
   );
   p = await service.edit(
@@ -458,8 +464,9 @@ it("quote-only MCP edits reopen the quote section while preserving reviewed text
     { revision: p.revision, title: "Assistant title change" },
     ai,
   );
+  // A rename changes no section, so no reviewed section reopens (owner, 2 Dec).
   expect(p.content.some((b) => b.ai_review && !b.ai_review.reviewed)).toBe(
-    true,
+    false,
   );
   p = await service.edit(
     p.id,

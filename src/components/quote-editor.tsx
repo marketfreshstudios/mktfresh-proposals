@@ -2309,7 +2309,7 @@ function QuoteEditorContent({
                         items.map((v) =>
                           v.choice_group_id &&
                           v.choice_group_id === item.choice_group_id
-                            ? { ...v, default_selected: v.id === id }
+                            ? { ...v, default_selected: value && v.id === id }
                             : v.id === id
                               ? { ...v, default_selected: value }
                               : v,
@@ -2795,6 +2795,17 @@ function QuoteEditorContent({
               type={i.choice_group_id ? "radio" : "checkbox"}
               name={`document-${i.choice_group_id ?? i.id}`}
               checked={active}
+              onClick={(event) => {
+                // A checked radio fires no change, so clear the group's
+                // default here: a group doesn't need one.
+                if (!i.choice_group_id || !i.default_selected) return;
+                event.preventDefault();
+                setItems(
+                  items.map((v) =>
+                    v.id === i.id ? { ...v, default_selected: false } : v,
+                  ),
+                );
+              }}
               onChange={() =>
                 setItems(
                   items.map((v) =>

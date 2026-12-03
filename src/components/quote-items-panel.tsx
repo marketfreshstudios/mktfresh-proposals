@@ -912,9 +912,10 @@ export function QuoteItemsPanel({
               </label>
               {i.optional && (
                 <label className="check">
+                  {/* A checkbox even in a group, so the default can be cleared;
+                      checking one clears the others in its group. */}
                   <input
-                    type={i.choice_group_id ? "radio" : "checkbox"}
-                    name={i.choice_group_id ?? i.id}
+                    type="checkbox"
                     checked={i.default_selected}
                     onChange={(e) => defaultItem(i, e.target.checked)}
                   />

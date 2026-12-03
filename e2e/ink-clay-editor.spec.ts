@@ -150,7 +150,7 @@ test("Ink and clay quote summary preserves the quote, toggles, keyboard focus, r
   await expect(rows.first().getByText("Make default selection")).toBeVisible();
   await rows
     .first()
-    .getByRole("radio", { name: "Make default selection" })
+    .getByRole("checkbox", { name: "Make default selection" })
     .check();
   await toggles.last().click();
   await expect(

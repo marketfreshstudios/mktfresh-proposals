@@ -8,11 +8,30 @@ import {
 import { validateInlineSizes } from "./inline-font-size";
 import { check, type Block, type Proposal } from "./model";
 import { flagAssistantStyle } from "./writing-style";
-export function reviewBlocks(content: Block[], ai: boolean) {
+/** Assistant edits flag blocks for review. With `previous` (the saved
+ * content), a block whose content didn't change keeps its review state, so an
+ * edit to one section doesn't reopen the others. Blocks are matched by content,
+ * not id, because assistant Markdown can give unchanged blocks new ids. */
+export function reviewBlocks(
+  content: Block[],
+  ai: boolean,
+  previous?: Block[],
+) {
   validateInlineSizes(content);
   const seen = new Set<string>();
   let total = 0;
-  const out = normalize(content);
+  let out = normalize(content);
+  if (ai && previous) {
+    const unused = new Map<string, Block[]>();
+    for (const block of previous) {
+      const key = blockKey(block);
+      unused.set(key, [...(unused.get(key) ?? []), block]);
+    }
+    out = out.map((block) => {
+      const same = unused.get(blockKey(block))?.shift();
+      return same ? keepReview(block, same) : block;
+    });
+  }
   return ai ? flagAssistantStyle(out) : out;
   function normalize(blocks: Block[]): Block[] {
     return blocks.map((b, index) => {
@@ -130,4 +149,45 @@ export function pendingSections(p: Proposal) {
       .filter((s) => !s.title.endsWith("signature"))
       .map((s) => s.title);
   return sections.filter((s) => s.pending).map((s) => s.title);
+}
+
+/** Compares what a reader sees: ids and review state are left out. */
+export function blockKey(block: unknown): string {
+  const strip = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(strip)
+      : value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>)
+              .filter(
+                ([k, v]) => k !== "id" && k !== "ai_review" && v !== undefined,
+              )
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([k, v]) => [k, strip(v)]),
+          )
+        : value;
+  return JSON.stringify(strip(block));
+}
+/** Copies the saved block's review state (its own and its children's). */
+function keepReview(block: Block, saved: Block): Block {
+  const { ai_review: _new, ...rest } = block;
+  const next: Block = saved.ai_review
+    ? { ...rest, ai_review: saved.ai_review }
+    : rest;
+  const savedItems = saved.columns?.items;
+  return next.columns && savedItems
+    ? {
+        ...next,
+        columns: {
+          ...next.columns,
+          items: next.columns.items.map((item, n) => ({
+            ...item,
+            content: item.content.map((child, c) => {
+              const old = savedItems[n]?.content[c];
+              return old ? keepReview(child, old) : child;
+            }),
+          })),
+        },
+      }
+    : next;
 }
