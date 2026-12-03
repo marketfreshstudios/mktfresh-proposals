@@ -115,7 +115,7 @@ it("manual delivery enforces the same readiness, AI confirmation, sender, passwo
     f.service.send(p.id, staff, false, undefined, {
       delivery_method: "manual",
     }),
-  ).rejects.toThrow("review");
+  ).rejects.toThrow("Review AI changes");
   await expect(
     f.service.send(p.id, staff, true, crypto.randomUUID(), {
       delivery_method: "manual",

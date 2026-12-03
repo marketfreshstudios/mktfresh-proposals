@@ -113,7 +113,7 @@ it("AI creates a review-required draft; explicit section review unlocks send and
     ),
   );
   await expect(service.send(created.id, staff)).rejects.toThrow(
-    "Confirm review",
+    "Review AI changes",
   );
   let p = await service.edit(
     created.id,

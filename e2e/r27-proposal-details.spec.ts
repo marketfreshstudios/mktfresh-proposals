@@ -254,7 +254,7 @@ test("R27 proposal details: every state at 1440 and the phone frames at 375", as
       ready: {
         ready: false,
         errors: [
-          "Confirm review of AI changes before sending: Overview, Scope, Timeline",
+          "Review AI changes before sending.",
           "Care Standard: review AI price with Use list price or Keep",
         ],
         warnings: [],

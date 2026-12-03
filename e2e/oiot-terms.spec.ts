@@ -607,9 +607,7 @@ test("MCP fills an omitted kickoff and preserves exact amounts through proposal 
     }),
   ]);
   const ready = await call("check_ready", { id: proposal.id });
-  expect(ready.errors).toEqual([
-    expect.stringContaining("Confirm review of AI changes"),
-  ]);
+  expect(ready.errors).toEqual(["Review AI changes before sending."]);
   await page.goto(`/proposals/${proposal.id}`);
   await expect(
     page.getByRole("tab", { name: "Quote", exact: true }),

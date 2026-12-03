@@ -89,7 +89,7 @@ import { senderProfile } from "./staff-account";
 import { companySignature } from "./company-signatory";
 import { PlaybookDraftSchema } from "./playbook";
 import type { WorkspaceSettings } from "./workspace";
-import { readiness } from "./quote";
+import { readiness, AI_REVIEW_MESSAGE } from "./quote";
 import { randomUUID } from "node:crypto";
 import {
   AppError,
@@ -1008,10 +1008,7 @@ export class ProposalService {
         "Cannot send signed or closed proposal",
         409,
       );
-      check(
-        !p.ai_unreviewed || confirmAiReview,
-        "Confirm review of AI changes before sending",
-      );
+      check(!p.ai_unreviewed || confirmAiReview, AI_REVIEW_MESSAGE);
       p.quote = draftItems(p.quote);
       p.cover = loadedCover(p.cover);
 

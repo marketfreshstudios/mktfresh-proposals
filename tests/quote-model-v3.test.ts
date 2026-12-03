@@ -500,6 +500,6 @@ it("quote-only MCP edits reopen the quote section while preserving reviewed text
     staff,
   );
   expect(p.ai_unreviewed).toBe(true);
-  await expect(service.send(p.id, staff)).rejects.toThrow("Confirm review");
+  await expect(service.send(p.id, staff)).rejects.toThrow("Review AI changes");
   expect((await service.send(p.id, staff, true)).status).toBe("sent");
 });
