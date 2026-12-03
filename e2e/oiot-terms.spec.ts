@@ -183,7 +183,7 @@ test("staff enters both amounts, client chooses the plan and the full bold terms
     .toBe(375000);
   if (capture) await page.screenshot({ path: shots + "/quote-panel-1440.png" });
 
-  const defaultPlan = row.getByRole("radio", {
+  const defaultPlan = row.getByRole("checkbox", {
     name: "Make default selection",
   });
   await defaultPlan.check();
@@ -206,7 +206,7 @@ test("staff enters both amounts, client chooses the plan and the full bold terms
     await page.screenshot({ path: runInShots + "/proposal-editor-1440.png" });
   }
   const now = await openQuoteRow(page, "Own It Now");
-  await now.getByRole("radio", { name: "Make default selection" }).check();
+  await now.getByRole("checkbox", { name: "Make default selection" }).check();
   await expect
     .poll(
       async () =>
@@ -731,7 +731,7 @@ for (const width of [1440, 375]) {
       page.locator(".editor-page-sheets[data-layout-settled=true]"),
     ).toBeVisible();
     const row = await openQuoteRow(page, "Own It Over Time");
-    await row.getByRole("radio", { name: "Make default selection" }).click();
+    await row.getByRole("checkbox", { name: "Make default selection" }).check();
 
     const clause = page.getByRole("heading", {
       name: "4.4 Own It Over Time",

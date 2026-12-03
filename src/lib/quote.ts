@@ -81,13 +81,7 @@ export function readiness(
       errors.push(`Add at least two options to ${choiceGroupLabel(group[0])}`);
       continue;
     }
-    if (
-      group.some((item) => item.choice_group_required === true) &&
-      !group.some((item) => item.default_selected)
-    )
-      errors.push(
-        `${group[0].name}: choose a default for the required choice group`,
-      );
+    // A group may have no default; the client then chooses (warning below).
   }
   const builds = p.quote.filter((item) => item.oiot_build);
   const plans = p.quote.filter((item) => oiotPlanDetails(item, catalog));

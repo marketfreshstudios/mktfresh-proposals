@@ -60,6 +60,7 @@ import type { StripeTransport } from "./catalog";
 import { defaultValidUntil } from "./validity";
 import { withoutTitleHeading } from "./editor-document";
 import {
+  blockKey,
   reviewBlocks,
   contentSections,
   pendingSections,
@@ -648,6 +649,9 @@ export class ProposalService {
     if (candidate.versions.length)
       candidate.published_state ??= publicationState(candidate);
     const apply = (p: Proposal) => {
+      // What was saved before this edit: assistant changes are compared to it.
+      const savedContent = p.content,
+        savedQuote = cloneQuote(p.quote);
       check(p.revision === input.revision, "Proposal changed; reload", 409);
       check(
         editableProposal(p),
@@ -728,7 +732,9 @@ export class ProposalService {
             ? contentAfterCover(input.content)
             : input.content,
           actor.actor.startsWith("ai:"),
+          savedContent,
         );
+      const wasUnreviewed = !!p.ai_unreviewed;
       p.ai_unreviewed =
         actor.actor.startsWith("ai:") || pendingSections(p).length > 0;
       if (input.quote)
@@ -738,7 +744,11 @@ export class ProposalService {
           actor.actor.startsWith("ai:"),
         );
       else p.quote = draftItems(p.quote);
-      if (input.quote && actor.actor.startsWith("ai:")) {
+      if (
+        input.quote &&
+        actor.actor.startsWith("ai:") &&
+        blockKey(cloneQuote(p.quote)) !== blockKey(savedQuote)
+      ) {
         // Quote-only assistant edits must have a visible section to review.
         if (!p.content.some((b) => b.type === "pricing_table"))
           p.content.push({ id: randomUUID(), type: "pricing_table" });
@@ -748,8 +758,13 @@ export class ProposalService {
             : b,
         );
       }
+      // An assistant edit that changed something but left no new section to
+      // review (a removed block, say) still needs one; an edit that changed
+      // no content (title only) leaves the reviews alone.
       if (
         actor.actor.startsWith("ai:") &&
+        (blockKey(p.content) !== blockKey(savedContent) ||
+          blockKey(cloneQuote(p.quote)) !== blockKey(savedQuote)) &&
         !p.content.some((b) => b.ai_review && !b.ai_review.reviewed)
       ) {
         const target = p.content.findIndex(
@@ -768,6 +783,13 @@ export class ProposalService {
             ai_review: { source: "assistant", reviewed: false },
           });
       }
+      // Only sections the assistant changed wait for review.
+      if (actor.actor.startsWith("ai:"))
+        p.ai_unreviewed =
+          wasUnreviewed ||
+          documentBlocks(p.content).some(
+            (b) => b.ai_review && !b.ai_review.reviewed,
+          );
 
       if (input.valid_until !== undefined) {
         check(

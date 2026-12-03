@@ -49,16 +49,17 @@ export function QuoteTable({
           aria-label={`${defaults ? "Default selection for " : ""}${item.name}${clientReading ? " | " : " | "}${selected(item) ? "included" : "not included"}`}
           checked={selected(item)}
           aria-description={
-            !defaults && item.choice_group_id && !choiceRequired(item)
+            item.choice_group_id && (defaults || !choiceRequired(item))
               ? "Activate the selected option again to clear it."
               : undefined
           }
           onClick={(event) => {
+            // Staff can always clear a group's default; clients can clear
+            // a choice only in an optional group.
             if (
-              !defaults &&
               selected(item) &&
               item.choice_group_id &&
-              !choiceRequired(item)
+              (defaults || !choiceRequired(item))
             ) {
               event.preventDefault();
               onToggle?.(item.id, false);

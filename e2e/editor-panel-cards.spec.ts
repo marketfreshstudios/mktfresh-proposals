@@ -139,7 +139,7 @@ for (const template of [false, true]) {
     const row = rows.nth(1);
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(
-      row.getByRole("radio", { name: "Make default selection" }),
+      row.getByRole("checkbox", { name: "Make default selection" }),
     ).not.toBeChecked();
     await expect(row.getByText("Shown as the item price")).toHaveCount(0);
     await expect(row.locator(".quote-mapping-details").first()).toBeVisible();
@@ -210,7 +210,7 @@ for (const template of [false, true]) {
     await expect
       .poll(async () => (await read())[1].sublines)
       .toEqual(source[1].sublines);
-    await row.getByRole("radio", { name: "Make default selection" }).check();
+    await row.getByRole("checkbox", { name: "Make default selection" }).check();
     await expect
       .poll(async () => (await read()).map((i) => i.default_selected))
       .toEqual([false, true, true]);
