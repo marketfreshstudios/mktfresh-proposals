@@ -28,18 +28,9 @@ import { qboItemMapping } from "./qbo-mapping";
 import { pendingSections } from "./ai-review";
 import { renderBlocks, resolveLabel, variables } from "./presentation";
 
-/** Section titles may contain fields such as {{workspace.name}}; show values. */
-function sectionLabels(p: Proposal, titles: string[]) {
-  let map: Record<string, string> = {};
-  try {
-    map = variables(p);
-  } catch {
-    // Keep the titles as written if the field map can't be built.
-  }
-  return titles.map((title) => resolveLabel(title, map));
-}
-
 /** One shared readiness result for the editor, send endpoint and MCP. */
+/** Owner, 2 Dec: one short line; the editor marks which sections to review. */
+export const AI_REVIEW_MESSAGE = "Review AI changes before sending.";
 export function readiness(
   p: Proposal,
   catalog: Item[],
@@ -66,10 +57,7 @@ export function readiness(
       "Valid until is used in the text but this proposal never expires — use {{proposal.validity}} instead",
     );
   const pending = pendingSections(p);
-  if (pending.length && !confirmAiReview)
-    errors.push(
-      `Confirm review of AI changes before sending: ${sectionLabels(p, pending).join(", ")}`,
-    );
+  if (pending.length && !confirmAiReview) errors.push(AI_REVIEW_MESSAGE);
   try {
     validateItems(p.quote);
     validateQuoteConditions(p.quote, true);

@@ -1,4 +1,5 @@
 "use client";
+import { AI_REVIEW_MESSAGE } from "../lib/quote";
 import { declineSummary } from "../lib/decline-reasons";
 import { NewLink, useReadOnly } from "./workspace-plan";
 import { ToastSurface } from "./toast-surface";
@@ -4671,14 +4672,9 @@ export function readyCheckRows(ready: ReadyResult | null) {
     title: string;
     detail?: string;
   }[] = [];
-  const ai = "Confirm review of AI changes before sending: ";
   for (const error of ready.errors)
-    if (error.startsWith(ai))
-      rows.unshift({
-        tone: "blocker",
-        title: "AI content to review",
-        detail: error.slice(ai.length),
-      });
+    if (error === AI_REVIEW_MESSAGE)
+      rows.unshift({ tone: "blocker", title: AI_REVIEW_MESSAGE });
     else if (error.endsWith(": review AI price with Use list price or Keep"))
       rows.push({
         tone: "blocker",

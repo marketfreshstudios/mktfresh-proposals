@@ -162,7 +162,7 @@ import {
   totals,
   resolveLabel,
 } from "../lib/presentation";
-import { readiness } from "../lib/quote";
+import { readiness, AI_REVIEW_MESSAGE } from "../lib/quote";
 import { withDraftSettings } from "../lib/proposal-settings";
 import { sellableCatalogue, itemDisplayName } from "../lib/catalogue-display";
 import { FieldEditor } from "./field-editor";
@@ -1229,7 +1229,7 @@ function QuoteEditorContent({
       >
         <ul className="send-checklist">
           {ready.errors
-            .filter((e) => !e.startsWith("Confirm review of AI changes"))
+            .filter((e) => e !== AI_REVIEW_MESSAGE)
             .map((e, n) => (
               <li className="readiness-row blocker" key={n} tabIndex={-1}>
                 <span className="readiness-badge" aria-hidden="true">
@@ -1285,9 +1285,7 @@ function QuoteEditorContent({
               </div>
             </li>
           ))}
-          {ready.errors.every((e) =>
-            e.startsWith("Confirm review of AI changes"),
-          ) && (
+          {ready.errors.every((e) => e === AI_REVIEW_MESSAGE) && (
             <li className="readiness-row success">
               <span className="readiness-badge" aria-hidden="true">
                 <Icon name="verified" />
