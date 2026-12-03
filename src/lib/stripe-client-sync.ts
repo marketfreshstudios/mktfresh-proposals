@@ -58,8 +58,8 @@ const tidy = (value: string) =>
     .replace(/\([^)]*\)/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-/** The contact person Stripe holds for a customer, in the order MarketFresh's
- * records use: Stripe's individual name, contact metadata, then the
+/** The contact person Stripe holds for a customer, most specific
+ * first: Stripe's individual name, contact metadata, then the
  * description ("Contact: Company — Person", "Name: Person, Guest"). */
 export function stripeContactName(customer: Customer) {
   const description = (customer.description ?? "").split("\n")[0];
