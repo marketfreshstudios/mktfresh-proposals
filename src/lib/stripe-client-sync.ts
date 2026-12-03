@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { liveMode, type StripePage, type StripeTransport } from "./catalog";
 import { itemDisplayName } from "./catalogue-display";
 import { saveClient } from "./clients";
+import { countryCode, normalizedPhone } from "./client-contact";
+import { getCountries } from "libphonenumber-js/max";
 import type { Actor, Client, Item, StripePlan } from "./model";
 import { STRIPE_SYNC_ACTOR, type Repository } from "./repository";
 import { workspaceEvent } from "./studio";
@@ -25,6 +27,8 @@ export type StripeClientSyncResult = {
   created: number;
   linked: number;
   updated: number;
+  /** Existing clients given missing contact details from Stripe. */
+  details: number;
   review: StripeClientReview[];
   synced_at: string;
 };
@@ -34,7 +38,91 @@ type Customer = {
   email: string | null;
   name: string | null;
   deleted?: boolean;
+  business_name?: string | null;
+  individual_name?: string | null;
+  description?: string | null;
+  phone?: string | null;
+  metadata?: Record<string, string>;
+  address?: {
+    line1?: string | null;
+    line2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postal_code?: string | null;
+    country?: string | null;
+  } | null;
 };
+
+const tidy = (value: string) =>
+  value
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+/** The contact person Stripe holds for a customer, most specific
+ * first: Stripe's individual name, contact metadata, then the
+ * description ("Contact: Company — Person", "Name: Person, Guest"). */
+export function stripeContactName(customer: Customer) {
+  const description = (customer.description ?? "").split("\n")[0];
+  const candidates = [
+    customer.individual_name,
+    customer.metadata?.contact_name,
+    customer.metadata?.contact,
+    /^Contact:\s*(.+)$/i.exec(description)?.[1],
+    /^Name:\s*([^,]+)/i.exec(description)?.[1],
+  ];
+  for (const raw of candidates) {
+    if (!raw?.trim()) continue;
+    // "Company — Person": the person follows the last dash.
+    const person = tidy(raw.split(/\s+[—–-]\s+/).at(-1) ?? raw);
+    if (!person || person.includes("@")) continue;
+    const [first, ...rest] = person.split(" ");
+    return {
+      first_name: first.slice(0, 100),
+      last_name: rest.join(" ").slice(0, 100),
+    };
+  }
+  return null;
+}
+function stripeAddress(customer: Customer) {
+  const a = customer.address;
+  if (!a || !Object.values(a).some((v) => v?.trim())) return null;
+  const country = a.country ? countryCode(a.country) : "US";
+  if (!getCountries().includes(country as never)) return null;
+  return {
+    line1: a.line1?.trim() ?? "",
+    line2: a.line2?.trim() ?? "",
+    city: a.city?.trim() ?? "",
+    region: a.state?.trim() ?? "",
+    postal_code: a.postal_code?.trim() ?? "",
+    country,
+  };
+}
+function stripePhone(customer: Customer) {
+  if (!customer.phone?.trim()) return "";
+  try {
+    return normalizedPhone(customer.phone.trim());
+  } catch {
+    return "";
+  }
+}
+const blankAddress = (address: Record<string, string> | undefined) =>
+  !address ||
+  !["line1", "line2", "city", "region", "postal_code"].some((k) =>
+    address[k]?.trim(),
+  );
+/** Contact details from Stripe for the fields this client leaves blank;
+ * never overwrites anything staff entered. Null when nothing would change. */
+function fillBlanks(client: Client, customer: Customer): Client | null {
+  const next = { ...client };
+  const name = stripeContactName(customer);
+  if (name && !client.first_name.trim() && !client.last_name.trim())
+    Object.assign(next, name);
+  const address = stripeAddress(customer);
+  if (address && blankAddress(client.address)) next.address = address;
+  const phone = stripePhone(customer);
+  if (phone && !client.phone?.trim()) next.phone = phone;
+  return JSON.stringify(next) === JSON.stringify(client) ? null : next;
+}
 type SubscriptionItem = {
   id: string;
   quantity?: number;
@@ -156,6 +244,7 @@ export async function syncStripeClients(
     created: 0,
     linked: 0,
     updated: 0,
+    details: 0,
     review: [],
     synced_at,
   };
@@ -185,8 +274,14 @@ export async function syncStripeClients(
     });
 
   for (const { customer, plans } of customers.values()) {
-    const linked = clients.find((c) => c.stripe_customer_id === customer.id);
+    let linked = clients.find((c) => c.stripe_customer_id === customer.id);
     if (linked) {
+      // Clicking Import also fills contact details the client is missing.
+      const filled = mode === "import" ? fillBlanks(linked, customer) : null;
+      if (filled) {
+        linked = await saveClient(repo, filled);
+        result.details++;
+      }
       if (await writePlans(linked, plans)) result.updated++;
       continue;
     }
@@ -224,11 +319,18 @@ export async function syncStripeClients(
       }
       client = await saveClient(repo, {
         id: randomUUID(),
-        company: (name || email).slice(0, 200),
+        company: (customer.business_name?.trim() || name || email).slice(
+          0,
+          200,
+        ),
         first_name: "",
         last_name: "",
+        ...stripeContactName(customer),
         email,
-        phone: "",
+        phone: stripePhone(customer),
+        ...(stripeAddress(customer)
+          ? { address: stripeAddress(customer) }
+          : {}),
         notes: "",
         qbo_customer_id: null,
         stripe_customer_id: null,
@@ -239,7 +341,11 @@ export async function syncStripeClients(
         source: "stripe",
       });
       result.created++;
-    } else result.linked++;
+    } else {
+      result.linked++;
+      const filled = fillBlanks(client, customer);
+      if (filled) client = await saveClient(repo, filled);
+    }
     await repo.linkClientStripe(
       client.id,
       null,

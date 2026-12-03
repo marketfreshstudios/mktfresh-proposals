@@ -4782,6 +4782,15 @@ function StripeImportSummary({ result }: { result: StripeClientSyncResult }) {
           )}
         </li>
         <li>{count(result.updated, "plan updated", "plans updated")}</li>
+        {result.details > 0 && (
+          <li>
+            {count(
+              result.details,
+              "client given contact details",
+              "clients given contact details",
+            )}
+          </li>
+        )}
       </ul>
       {result.review.length > 0 && (
         <section aria-labelledby="stripe-import-review">

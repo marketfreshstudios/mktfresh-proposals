@@ -2,7 +2,10 @@ import { expect, it } from "vitest";
 import { setup, staff } from "./helpers";
 import type { StripeTransport } from "../src/lib/catalog";
 import type { Client } from "../src/lib/model";
-import { syncStripeClients } from "../src/lib/stripe-client-sync";
+import {
+  stripeContactName,
+  syncStripeClients,
+} from "../src/lib/stripe-client-sync";
 import { saveClient } from "../src/lib/clients";
 
 const item = (
@@ -175,4 +178,125 @@ it("imports current subscribers, links exact email matches and lists unclear one
   )!;
   expect(after.stripe_customer_id).toBe("cus_new");
   expect(after.stripe_plans).toEqual([]);
+});
+
+it("reads the contact person from Stripe's fields in MarketFresh's formats", () => {
+  const name = (fields: Record<string, unknown>) =>
+    stripeContactName({ id: "cus_1", email: null, name: null, ...fields });
+  expect(name({ individual_name: "Ava Stone" })).toEqual({
+    first_name: "Ava",
+    last_name: "Stone",
+  });
+  expect(
+    name({ metadata: { contact_name: "Pine Labs — Noah  Reed" } }),
+  ).toEqual({
+    first_name: "Noah",
+    last_name: "Reed",
+  });
+  expect(name({ description: "Contact: Margaret (Meg) van Dyke" })).toEqual({
+    first_name: "Margaret",
+    last_name: "van Dyke",
+  });
+  expect(name({ description: "Name: Leo Park, Guest" })).toEqual({
+    first_name: "Leo",
+    last_name: "Park",
+  });
+  expect(name({ description: "pinelabs.example" })).toBeNull();
+  expect(name({ metadata: { contact: "someone@example.test" } })).toBeNull();
+});
+
+it("fills blank contact details on Import, keeps entered ones, and stays out of the hourly run", async () => {
+  const { repo } = await setup();
+  const blank = await saveClient(repo, {
+    id: "00000000-0000-4000-8000-0000000000d1",
+    company: "Pine Labs",
+    first_name: "",
+    last_name: "",
+    email: "hello@pine.test",
+    phone: "",
+    notes: "",
+    qbo_customer_id: null,
+    stripe_customer_id: null,
+  });
+  const named = await saveClient(repo, {
+    ...blank,
+    id: "00000000-0000-4000-8000-0000000000d2",
+    company: "Oak Partners",
+    first_name: "Kept",
+    last_name: "Name",
+    email: "hi@oak.test",
+  });
+  const customer = (
+    id: string,
+    email: string,
+    extra: Record<string, unknown>,
+  ) => ({ id, email, name: null, ...extra });
+  const api = fakeStripe([
+    sub(
+      "sub_p",
+      customer("cus_pine", blank.email, {
+        name: "Pine Labs",
+        business_name: "Pine Labs LLC",
+        metadata: { contact_name: "Noah Reed" },
+        address: {
+          line1: "1 Main St",
+          line2: null,
+          city: "Clover",
+          state: "SC",
+          postal_code: "29710",
+          country: "US",
+        },
+      }) as never,
+      "active",
+      [item("si_p", "prod_host", 2500)],
+    ),
+    sub(
+      "sub_o",
+      customer("cus_oak", named.email, {
+        individual_name: "Other Person",
+      }) as never,
+      "active",
+      [item("si_o", "prod_host", 2500)],
+    ),
+    sub(
+      "sub_n",
+      customer("cus_new", "new@birch.test", {
+        name: "Birch",
+        business_name: "Birch Co",
+        description: "Contact: Birch Co — Ava Stone",
+      }) as never,
+      "active",
+      [item("si_n", "prod_host", 2500)],
+    ),
+  ]);
+  await syncStripeClients(repo, api);
+  const clients = await repo.entities<Client>("clients");
+  const pine = clients.find((c) => c.id === blank.id)!;
+  expect(pine).toMatchObject({
+    first_name: "Noah",
+    last_name: "Reed",
+    company: "Pine Labs",
+    address: { line1: "1 Main St", city: "Clover", region: "SC" },
+  });
+  expect(clients.find((c) => c.id === named.id)).toMatchObject({
+    first_name: "Kept",
+    last_name: "Name",
+  });
+  expect(clients.find((c) => c.email === "new@birch.test")).toMatchObject({
+    company: "Birch Co",
+    first_name: "Ava",
+    last_name: "Stone",
+  });
+
+  // Already linked but blank: Import fills it; the hourly run never does.
+  await saveClient(repo, { ...pine, first_name: "", last_name: "" });
+  await syncStripeClients(repo, api, undefined, "plans");
+  expect(
+    (await repo.entities<Client>("clients")).find((c) => c.id === blank.id),
+  ).toMatchObject({ first_name: "", last_name: "" });
+  const again = await syncStripeClients(repo, api);
+  expect(again.details).toBe(1);
+  expect(
+    (await repo.entities<Client>("clients")).find((c) => c.id === blank.id),
+  ).toMatchObject({ first_name: "Noah", last_name: "Reed" });
 });
