@@ -219,7 +219,17 @@ function StaffAppContent({
     if (!preservePage) setLoading(true);
     setError("");
     try {
-      const session = await api<{
+      // The session check, the lists and the open proposal don't depend on
+      // each other, so they load at the same time instead of one after another.
+      const proposalId =
+        ["proposals", "archives"].includes(section) &&
+        id &&
+        id !== "new" &&
+        !(section === "proposals" && id === "import")
+          ? id
+          : undefined;
+      const lists = !(reportShell || section === "account");
+      const sessionRequest = api<{
         settings: WorkspaceSettings | null;
         workspace_defaults?: WorkspaceSettings;
         user: Data["user"];
@@ -230,7 +240,31 @@ function StaffAppContent({
         plan?: PlanState;
         staff: Data["staff"];
       }>("/api/auth/session");
-      if (reportShell || section === "account") {
+      const proposalRequest = proposalId
+        ? api<Proposal>(`/api/proposals/${proposalId}`)
+        : undefined;
+      // Each request reports its own failure through Promise.all below.
+      proposalRequest?.catch(() => {});
+      const listsRequest = lists
+        ? Promise.all([
+            allProposals(
+              section === "clients" && id !== "new" ? id : undefined,
+            ),
+            api("/api/clients"),
+            api("/api/pricing_items").catch((e) => ({ load_error: e.message })),
+            api("/api/templates"),
+            api("/api/content_library"),
+            api("/api/custom_families"),
+            api("/api/workspace_documents"),
+            api("/api/assistants"),
+            api("/api/connections")
+              .then(connectionStatus)
+              .catch(() => null),
+          ])
+        : undefined;
+      listsRequest?.catch(() => {});
+      const session = await sessionRequest;
+      if (!lists) {
         setData({
           ...session,
           total: 0,
@@ -255,19 +289,7 @@ function StaffAppContent({
         documents,
         assistants,
         connections,
-      ] = await Promise.all([
-        allProposals(section === "clients" && id !== "new" ? id : undefined),
-        api("/api/clients"),
-        api("/api/pricing_items").catch((e) => ({ load_error: e.message })),
-        api("/api/templates"),
-        api("/api/content_library"),
-        api("/api/custom_families"),
-        api("/api/workspace_documents"),
-        api("/api/assistants"),
-        api("/api/connections")
-          .then(connectionStatus)
-          .catch(() => null),
-      ]);
+      ] = await listsRequest!;
       setData({
         settings: session.settings,
         workspace_defaults: session.workspace_defaults,
@@ -292,13 +314,7 @@ function StaffAppContent({
         assistants,
         connections,
       });
-      if (
-        ["proposals", "archives"].includes(section) &&
-        id &&
-        id !== "new" &&
-        !(section === "proposals" && id === "import")
-      )
-        setP(await api(`/api/proposals/${id}`));
+      if (proposalRequest) setP(await proposalRequest);
     } catch (e) {
       if (
         e instanceof ApiError &&
