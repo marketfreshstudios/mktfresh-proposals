@@ -659,7 +659,8 @@ function QuoteEditorContent({
     };
   }, [cacheKey]);
   useEffect(() => {
-    if (!dirty) return;
+    // A copy that matches what was loaded is not an edit worth recovering.
+    if (!dirty || !ownEdits(p)) return;
     try {
       localStorage.setItem(
         cacheKey,
@@ -701,6 +702,14 @@ function QuoteEditorContent({
     style_overrides: v.style_overrides ?? {},
     template_style_overrides: v.template_style_overrides ?? {},
   });
+  // The editable copy this editor last loaded or saved. Recovery ("We found
+  // unsaved changes") is only for real local edits that differ from it, never
+  // for a screen that simply showed an older version.
+  const loaded = useRef<string | null>(null);
+  const snapshot = (v: Proposal) => stableJson(editable(v));
+  if (loaded.current === null) loaded.current = snapshot(p);
+  const ownEdits = (value = latest.current) =>
+    snapshot(value) !== loaded.current;
   const history = useSessionHistory(
     initial.id,
     (value: ReturnType<typeof editable>) => {
@@ -745,8 +754,9 @@ function QuoteEditorContent({
     setP(value);
   }
   async function reloadConflict() {
-    const edits = keepLocalEdits();
-    setRecovery(edits);
+    // Only edits made here become a suggestion; a screen that just showed the
+    // older version reloads to the latest with nothing to keep.
+    if (dirtyRef.current && ownEdits()) setRecovery(keepLocalEdits());
     try {
       const current = await api<Proposal>(`/api/proposals/${p.id}`);
       dropPagePlan();
@@ -754,6 +764,7 @@ function QuoteEditorContent({
       revision.current = current.revision;
       setLastSaved(current.updated_at ?? null);
       latest.current = { ...current, quote: editorQuote(current) };
+      loaded.current = snapshot(latest.current);
       setP(latest.current);
       // A rejected acknowledgement belongs to the old revision, not this reload.
       setConfirmed(false);
@@ -812,6 +823,7 @@ function QuoteEditorContent({
           setLastSaved(result.updated_at ?? new Date().toISOString());
           if (captured === generation.current) {
             latest.current = { ...result, quote: editorQuote(result) };
+            loaded.current = snapshot(latest.current);
             setP(latest.current);
             setDirty(false);
             if (!recoveryRef.current) {
@@ -828,18 +840,20 @@ function QuoteEditorContent({
         }
         return true;
       } catch (e) {
-        const edits = keepLocalEdits();
+        // Nothing to suggest when this copy matches what was loaded.
+        const mine = ownEdits();
+        const edits = mine ? keepLocalEdits() : null;
         if (e instanceof ApiError && e.status === 423) {
           // Someone took over editing. Their copy wins; ours is a suggestion.
           dropPagePlan();
-          setRecovery(edits);
+          if (edits) setRecovery(edits);
           editLock.lost();
           return false;
         }
         if (e instanceof ApiError && e.status === 409) {
           setStale(true);
           dropPagePlan();
-          setRecovery(edits);
+          if (edits) setRecovery(edits);
           // A signature is a permanent lock, not an editable revision conflict.
           // Preserve the rejected local work while showing the accepted document.
           try {
@@ -850,6 +864,7 @@ function QuoteEditorContent({
             ) {
               revision.current = current.revision;
               latest.current = { ...current, quote: editorQuote(current) };
+              loaded.current = snapshot(latest.current);
               setP(latest.current);
               setDirty(false);
               setStale(false);
@@ -3583,6 +3598,18 @@ function QuoteEditorContent({
   );
 }
 
+/** JSON with sorted keys, so equal values compare equal. */
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((key) => [key, (v as Record<string, unknown>)[key]]),
+        )
+      : v,
+  );
+}
 export function QuoteEditor(props: ComponentProps<typeof QuoteEditorContent>) {
   return (
     <BlockScope>

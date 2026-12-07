@@ -350,3 +350,48 @@ test("proposal and template headers share save states and centred fixed-size pan
     }
   }
 });
+
+test("Reload after someone else's edit, with nothing changed here, shows their version and no recovery", async ({
+  page,
+}) => {
+  const f = await editorFixture(page);
+  let changedBy: { name: string; ai: boolean; session: string } | null = null;
+  // Later routes win: a fake editing lock that reports Claude's save.
+  await page.route("**/api/editor-lock/**", (route) =>
+    route.fulfill({
+      json: {
+        mine: true,
+        holder: null,
+        taken_from: null,
+        revision: f.active().revision,
+        changed_by: changedBy,
+      },
+    }),
+  );
+  await open(page, f.draft.id);
+  const paragraph = page.locator(
+    `[data-block-id="block-${f.content[1].id}"] .tiptap`,
+  );
+  const remoteContent = f
+    .active()
+    .content.filter((b) => b.type !== "page_break")
+    .map((b) =>
+      b.id === f.content[1].id
+        ? { ...b, text: "Claude rewrote this paragraph.", content: undefined }
+        : b,
+    );
+  await f.editRemote({ content: remoteContent });
+  changedBy = { name: "Claude", ai: true, session: "assistant" };
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(page.locator(".editor-notice-stale")).toContainText(
+    "Claude updated this draft. Reload to see it.",
+  );
+  await page.getByRole("button", { name: "Reload", exact: true }).click();
+  await expect(paragraph).toHaveText("Claude rewrote this paragraph.");
+  await expect(page.locator(".editor-notice-stale")).toHaveCount(0);
+  await expect(page.locator(".editor-notice-recovered")).toHaveCount(0);
+  await expect(page.getByText("Unsaved changes recovered")).toHaveCount(0);
+  expect(f.patches).toHaveLength(0);
+});
