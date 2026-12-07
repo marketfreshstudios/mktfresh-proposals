@@ -22,6 +22,7 @@ import {
 import icons from "./icons.json";
 import { totals } from "../lib/presentation";
 import type { BillingLine, Proposal, Quote } from "../lib/model";
+import { workspaceBusinessName } from "../lib/business-details";
 export function Icon({
   name,
   className,
@@ -256,7 +257,8 @@ export function Signatures({
             <span className="eyebrow">
               {role === "client"
                 ? "Client"
-                : (proposal.workspace_settings?.company_name ?? "Company")}
+                : workspaceBusinessName(proposal.workspace_settings) ||
+                  "Company"}
             </span>
             <strong>{s ? "Signed" : "Awaiting signature"}</strong>
             <small>

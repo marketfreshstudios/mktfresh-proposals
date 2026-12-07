@@ -33,17 +33,19 @@ import {
   WRITING_STYLE_LIMIT,
 } from "../lib/writing-style";
 type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<void>;
-function workspaceInitialSection(initial: string) {
+/** With no section chosen, Workspace opens on its first item. */
+const DEFAULT_SECTION = workspaceSections[0][0];
+function workspaceInitialSection(initial?: string) {
   const hash = typeof window === "undefined" ? "" : location.hash.slice(1);
-  if (initial === "brand" && hash === "workspace-business-state")
+  if (!initial && hash === "workspace-business-state")
     return "business-details";
   const requested =
-    initial === "brand" && workspaceSections.some(([key]) => key === hash)
+    !initial && workspaceSections.some(([key]) => key === hash)
       ? hash
       : initial;
   return workspaceSections.some(([key]) => key === requested)
-    ? requested
-    : "brand";
+    ? requested!
+    : DEFAULT_SECTION;
 }
 
 /** Owner 10 Nov: section title (H2) and its helper sit on the canvas above the card. */
@@ -119,10 +121,10 @@ function WorkspaceFrame({
   );
 }
 
-export function WorkspaceLoading({ initial = "brand" }: { initial?: string }) {
+export function WorkspaceLoading({ initial }: { initial?: string }) {
   const section = workspaceSections.some(([key]) => key === initial)
-    ? initial
-    : "brand";
+    ? initial!
+    : DEFAULT_SECTION;
   return (
     <WorkspaceFrame section={section}>
       <Skeleton kind="table" label="Loading workspace settings…" />
@@ -133,7 +135,7 @@ export function WorkspaceLoading({ initial = "brand" }: { initial?: string }) {
 export function WorkspaceStudio({
   data,
   run,
-  initial = "brand",
+  initial,
 }: {
   data: Data;
   run: Runner;

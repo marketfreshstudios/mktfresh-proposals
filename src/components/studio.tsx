@@ -163,6 +163,7 @@ import type { QuoteItem } from "../lib/model";
 import { BlocksEditor } from "./editor";
 import { useMoney } from "./money-context";
 import { TemplateWarnings } from "./template-warnings";
+import { workspaceBusinessName } from "../lib/business-details";
 type Runner = (fn: () => Promise<unknown>, success?: string) => Promise<void>;
 function useSave(run: Runner) {
   const [error, setError] = useState(""),
@@ -1125,7 +1126,7 @@ function TemplatesStudioContent({
     draft?.cover,
     draft?.header_footer,
     templateStyles,
-    data.settings?.company_name,
+    workspaceBusinessName(data.settings),
     data.settings?.owner,
     data.settings?.business_state,
     data.settings?.business_name,
@@ -2382,7 +2383,7 @@ function TemplatesStudioContent({
                             company="Client company"
                             sender={
                               data.settings?.owner ||
-                              data.settings?.company_name ||
+                              workspaceBusinessName(data.settings) ||
                               "Company"
                             }
                           />
@@ -2919,7 +2920,9 @@ function TemplatesStudioContent({
                                             : "Client",
                                         company:
                                           b.role === "company"
-                                            ? data.settings?.company_name || ""
+                                            ? workspaceBusinessName(
+                                                data.settings,
+                                              )
                                             : "Client company",
                                         title:
                                           b.role === "company"
