@@ -143,6 +143,7 @@ import { readableDate } from "../lib/validity";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 import { Reorder, Sortable } from "./sortable";
+import { workspaceBusinessName } from "../lib/business-details";
 export { Reorder, Sortable } from "./sortable";
 import { SectionsNav } from "./editor/sections-nav";
 import { pageMetrics } from "../lib/proposal-styles";
@@ -2642,9 +2643,8 @@ function QuoteEditorContent({
                     company:
                       signer?.company ||
                       (b.role === "company"
-                        ? p.workspace_settings?.company_name ||
-                          settings?.company_name ||
-                          ""
+                        ? workspaceBusinessName(p.workspace_settings) ||
+                          workspaceBusinessName(settings)
                         : p.client.company),
                     title:
                       signer?.title ||
@@ -3384,7 +3384,7 @@ function QuoteEditorContent({
                       }
                       workspace={
                         panels.printMode
-                          ? p.workspace_settings?.company_name
+                          ? workspaceBusinessName(p.workspace_settings)
                           : undefined
                       }
                       accent={p.workspace_settings?.accent_colour}
@@ -3448,7 +3448,7 @@ function QuoteEditorContent({
                         |{" "}
                       </>
                     )}
-                    From {settings?.company_name}
+                    From {workspaceBusinessName(settings)}
                   </p>
                   <DocumentPagination pagination={browserPages?.plan} />
                 </article>

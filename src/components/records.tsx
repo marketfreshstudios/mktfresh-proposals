@@ -164,6 +164,7 @@ import { Sheet, Skeleton } from "./foundation";
 import { useMoney } from "./money-context";
 import { CreateClientModal } from "./client-picker";
 import { TableRowAction } from "./table-row-action";
+import { workspaceBusinessName } from "../lib/business-details";
 function timestamp(value: string, data: Data) {
   return formatStaffDate(value, data.account, {
     dateStyle: "medium",
@@ -2101,7 +2102,7 @@ export function CountersignSheet({
     delegated = data.user.actor.slice(6) !== s?.user_id,
     authorization = onBehalfText(
       s?.name ?? "",
-      data.settings?.company_name ?? "",
+      workspaceBusinessName(data.settings),
     );
   const companyMark =
     s?.name || s?.image ? (
@@ -2285,7 +2286,7 @@ export function CountersignSheet({
                         )
                       ) : (
                         <>
-                          {data.settings?.company_name} |{" "}
+                          {workspaceBusinessName(data.settings)} |{" "}
                           {readableDate(new Date().toISOString())}
                         </>
                       )}

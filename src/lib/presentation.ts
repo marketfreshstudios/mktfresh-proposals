@@ -83,7 +83,7 @@ export function variables(p: Proposal, quote = p.quote) {
       year: "numeric",
       timeZone: p.workspace_settings?.timezone ?? "UTC",
     }).format(new Date(p.sent_at ?? p.created_at)),
-    "company.name": p.workspace_settings?.company_name ?? "",
+    "company.name": workspaceBusinessName(p.workspace_settings),
     "company.owner": p.workspace_settings?.owner ?? "",
     "company.email": p.workspace_settings?.email ?? "",
     "company.phone": p.workspace_settings?.phone ?? "",

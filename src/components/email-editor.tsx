@@ -49,6 +49,7 @@ import {
   titleDoc,
   titleText,
 } from "../lib/email-template-content";
+import { workspaceBusinessName } from "../lib/business-details";
 
 const definitionTitle = (key: string) => definition(key).title;
 import { emailWhen, studioDate } from "../lib/studio-v3";
@@ -296,7 +297,7 @@ function InlineEmailEditor({
     workspace =
       preview?.context?.workspace_name ||
       values["workspace.name"] ||
-      data.settings?.company_name ||
+      workspaceBusinessName(data.settings) ||
       "Workspace",
     selected = data.proposals.find((p) => p.id === proposal),
     editedBy =

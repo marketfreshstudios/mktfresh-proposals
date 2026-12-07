@@ -66,7 +66,7 @@ function TemplateThumbnail({
   const samples = {
     "client.company": "Client",
     "workspace.name": workspaceBusinessName(settings) || "Workspace",
-    "company.name": settings?.company_name ?? "Workspace",
+    "company.name": workspaceBusinessName(settings) || "Workspace",
   };
   const previewTitle = resolvedEditorText(title, {
     ...samples,

@@ -24,6 +24,7 @@ import {
   renderEmailBody,
   type EmailTemplate,
 } from "./email-template-content";
+import { workspaceBusinessName } from "./business-details";
 export * from "./email-template-content";
 import { emailLayout } from "./email-layout";
 import { proposalLink, proposalOrigin } from "./links";
@@ -295,7 +296,8 @@ export function renderTemplate(
             : p.title,
     bodyHtml: body.html,
     bodyText: body.text,
-    workspace: s?.company_name ?? "Workspace",
+    workspace:
+      (t.staff ? s?.company_name : workspaceBusinessName(s)) || "Workspace",
     sender: p.sender?.display_name ?? s?.owner ?? "Staff",
     senderTitle: t.staff ? undefined : p.sender?.job_title,
     signature: t.staff ? undefined : p.sender?.signature,

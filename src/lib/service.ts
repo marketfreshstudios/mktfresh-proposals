@@ -115,6 +115,7 @@ import {
   versionHash,
 } from "./content";
 import { mutate, type Repository } from "./repository";
+import { workspaceBusinessName } from "./business-details";
 export const system: Actor = { actor: "system", ip: "", user_agent: "" };
 export function event(
   p: Proposal,
@@ -1652,7 +1653,7 @@ export function publicResult(
     totals: totals(v.quote),
     company: p.workspace_settings
       ? {
-          name: p.workspace_settings.company_name,
+          name: workspaceBusinessName(p.workspace_settings),
           signatory_name: p.workspace_settings.company_signatory?.name,
           signatory_title: p.workspace_settings.company_signatory?.title,
           logo: p.workspace_settings.logo,

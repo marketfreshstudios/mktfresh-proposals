@@ -290,6 +290,7 @@ import {
   reportDrilldown,
   reportExportSort,
 } from "./report-server";
+import { workspaceBusinessName } from "./business-details";
 const uuid = z.string().uuid();
 const headers = {
   "Cache-Control": "no-store",
@@ -817,7 +818,7 @@ async function handleRoute(
             ? sha256(workspaceBrand.logo_icon.path).slice(0, 16)
             : null,
           show_powered_by: workspaceBrand?.show_powered_by !== false,
-          name: settings?.company_name ?? "Proposal",
+          name: workspaceBusinessName(settings) || "Proposal",
 
           contact: {
             name: p.sender?.display_name ?? settings?.owner ?? "",
@@ -1528,7 +1529,7 @@ async function handleRoute(
             client_email: p.client.email,
             sender_name: p.sender?.display_name ?? "",
             sender_email: p.sender?.email ?? "",
-            workspace_name: p.workspace_settings?.company_name ?? "",
+            workspace_name: workspaceBusinessName(p.workspace_settings),
           },
         });
       }

@@ -34,6 +34,7 @@ import { chromium } from "playwright-core";
 import { PDFDocument } from "pdf-lib";
 import { escape, htmlDocument, sha256 } from "./content";
 import type { Audit, Signer, Version } from "./model";
+import { workspaceBusinessName } from "./business-details";
 
 /** Render without network or document scripts; append a single-page completion certificate. */
 /** A frozen page plan no longer fits the client's choices. */
@@ -214,7 +215,7 @@ async function sealedPdfOnce(
         company:
           s.company ||
           (s.role === "company"
-            ? brand?.settings?.company_name || ""
+            ? workspaceBusinessName(brand?.settings)
             : version.variables_resolved["client.company"] || ""),
         title: s.title,
         date: readableDate(s.signed_at, brand?.settings?.timezone),
@@ -257,7 +258,7 @@ async function sealedPdfOnce(
             pagination: version.pagination,
             styles: version.resolved_styles,
             workspace:
-              brand?.settings?.company_name ??
+              workspaceBusinessName(brand?.settings) ||
               version.variables_resolved["company.name"],
           }),
       ),

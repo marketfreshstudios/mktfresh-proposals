@@ -2,10 +2,11 @@ import { PDFDocument } from "pdf-lib";
 import { canonical, sha256 } from "./content";
 import { check, CounterSignatureSchema, type Actor } from "./model";
 import { onBehalfText, type WorkspaceSettings } from "./workspace";
+import { workspaceBusinessName } from "./business-details";
 export function signatoryVersion(settings?: WorkspaceSettings | null) {
   return sha256(
     canonical({
-      company: settings?.company_name,
+      company: workspaceBusinessName(settings),
       signatory: settings?.company_signatory ?? null,
     }),
   );
@@ -54,7 +55,7 @@ export async function companySignature(
     409,
   );
   const delegated = id !== s.user_id;
-  const text = onBehalfText(s.name, settings.company_name);
+  const text = onBehalfText(s.name, workspaceBusinessName(settings));
   check(
     !delegated ||
       (input.authorization === true && input.authorization_text === text),
@@ -70,7 +71,7 @@ export async function companySignature(
       email: s.email,
       kind: "drawn" as const,
       image: s.image,
-      company: settings.company_name,
+      company: workspaceBusinessName(settings),
       signatory_user_id: s.user_id,
       applied_by: {
         user_id: id,
