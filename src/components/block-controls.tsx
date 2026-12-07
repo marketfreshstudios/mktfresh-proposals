@@ -608,7 +608,7 @@ export function BlockAction({
           <span>{label}</span>
         </>
       ) : presentation === "bar" && barText ? (
-        <span className="edit-settings-label">{barText}</span>
+        <span className="edit-text-label">{barText}</span>
       ) : presentation === "bar" && /settings/i.test(label) ? (
         <span className="edit-settings-label">Settings</span>
       ) : presentation && icon === "floppy-disk" ? (
