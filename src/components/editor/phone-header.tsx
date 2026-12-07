@@ -22,6 +22,7 @@ export function PhoneEditorHeader({
   onPrimary,
   onReassign,
   onChangeClient,
+  onEditClient,
   onReplaceBlock,
 }: {
   title: string;
@@ -41,6 +42,7 @@ export function PhoneEditorHeader({
   onPrimary?(): void;
   onReassign?(): void;
   onChangeClient?(): void;
+  onEditClient?(): void;
   onReplaceBlock?(): void;
 }) {
   const [open, setOpen] = useState(false),
@@ -120,6 +122,11 @@ export function PhoneEditorHeader({
             {onReplaceBlock && (
               <button role="menuitem" onClick={onReplaceBlock}>
                 Replace with latest block
+              </button>
+            )}
+            {onEditClient && (
+              <button type="button" role="menuitem" onClick={onEditClient}>
+                Edit client…
               </button>
             )}
             {onChangeClient && (
