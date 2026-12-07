@@ -25,29 +25,34 @@ const text = (size: number) => ({
     },
   ],
 });
-it("preserves whitelisted inline size marks and renders them without changing unsized content", () => {
+it("preserves inline size marks in range and renders them without changing unsized content", () => {
   for (const size of INLINE_FONT_SIZES) {
     expect(() => validateInlineSizes(text(size))).not.toThrow();
     expect(
       renderBlocks([{ type: "paragraph", content: text(size) }], [], {}),
     ).toContain(`data-inline-size="${size}"`);
   }
-  for (const size of [0, 13, 17, 31, "30", "30px", NaN])
+  for (const size of [0, 5, 13.5, 201, "30", "30px", NaN])
     expect(() =>
       FontSizeMarkSchema.parse({ type: "fontSize", attrs: { size } }),
     ).toThrow();
   expect(renderBlocks([{ type: "paragraph", text: "unchanged" }], [], {})).toBe(
     "<p>unchanged</p>",
   );
+  for (const size of [13, 17, 54, 200])
+    expect(
+      FontSizeMarkSchema.parse({ type: "fontSize", attrs: { size } }).attrs
+        .size,
+    ).toBe(size);
   expect(bandRichText(text(30))).toEqual(text(30));
   expect(
     BandSchema.parse({ layout: "left", slots: [text(30)] }).slots[0],
   ).toEqual(text(30));
   const c = defaultCover();
   c.elements = [
-    { id: "title", kind: "title", align: "left", content: text(30) },
+    { id: "title", kind: "title", align: "left", content: text(64) },
   ];
-  expect(CoverSchema.parse(c).elements![0].content).toEqual(text(30));
+  expect(CoverSchema.parse(c).elements![0].content).toEqual(text(64));
   expect(
     renderBlocks([{ type: "heading", content: text(30), text: "abc" }], [], {}),
   ).toContain('data-inline-size="30"');
@@ -60,11 +65,11 @@ it("rejects unsupported sizes before saving, preserving revision and content", a
       draft.id,
       {
         revision: draft.revision,
-        content: [{ type: "paragraph", content: text(13) }],
+        content: [{ type: "paragraph", content: text(201) }],
       },
       staff,
     ),
-  ).rejects.toThrow("preset font size");
+  ).rejects.toThrow("whole number from 6 to 200");
   expect(await repo.get(draft.id)).toEqual(before);
 });
 
