@@ -8733,6 +8733,33 @@ body:has(.studio-v3-editor) {
 .plain-clause-text {
   position: relative;
 }
+/* In a settings panel the clause text is a form field: give it the same
+   box as the other inputs so it reads as editable. */
+.field .plain-clause-text {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 400;
+  cursor: text;
+}
+.field .plain-clause-text:focus-within {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.field .plain-clause-text .tiptap {
+  min-height: 36px;
+  padding: 8px 11px;
+  outline: 0;
+}
+.field .plain-clause-text .tiptap p {
+  margin: 0;
+}
+.field .plain-clause-text .tiptap p + p {
+  margin-top: 8px;
+}
 .studio-v3-editor .clause-open {
   border: 0;
   background: none;
