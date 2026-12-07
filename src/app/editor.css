@@ -10243,9 +10243,15 @@ dialog.foundation-sheet.block-style-sheet {
     display: none;
   }
 }
+/* Edit client and Change client sit under To as quiet text links. */
+.send-client-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
 /* Change client sits under To as a quiet text link with room on both sides. */
-.editor-v2-panel .send-change-client.text-link,
-.send-change-client.text-link {
+.editor-v2-panel :is(.send-change-client, .send-edit-client).text-link,
+:is(.send-change-client, .send-edit-client).text-link {
   display: block;
   width: fit-content;
   min-height: 0;
@@ -10262,11 +10268,11 @@ dialog.foundation-sheet.block-style-sheet {
   cursor: pointer;
 }
 @media (hover: hover) {
-  .send-change-client.text-link:hover {
+  :is(.send-change-client, .send-edit-client).text-link:hover {
     color: var(--action);
   }
 }
-.send-change-client.text-link:focus-visible {
+:is(.send-change-client, .send-edit-client).text-link:focus-visible {
   outline: var(--focus-outline);
   outline-offset: 2px;
 }

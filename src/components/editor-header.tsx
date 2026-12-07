@@ -81,6 +81,7 @@ export function EditorHeader({
   onPrimary,
   onReassign,
   onChangeClient,
+  onEditClient,
   client,
   onReplaceBlock,
   titleEditor,
@@ -137,6 +138,8 @@ export function EditorHeader({
   onPrimary?: () => void;
   onReassign?: () => void;
   onChangeClient?: () => void;
+  /** Edit the client's contact details without leaving the proposal. */
+  onEditClient?: () => void;
   /** The proposal's client, shown beside the title. */
   client?: string;
   onReplaceBlock?: () => void;
@@ -249,6 +252,7 @@ export function EditorHeader({
         onPrimary={onPrimary}
         onReassign={onReassign}
         onChangeClient={onChangeClient}
+        onEditClient={onEditClient}
         onReplaceBlock={onReplaceBlock}
       />
     );
@@ -442,7 +446,7 @@ export function EditorHeader({
           {primaryLabel ??
             (locked ? "Duplicate as new draft" : "Review & send")}
         </EditorButton>
-        {(onReassign || onReplaceBlock || onChangeClient) && (
+        {(onReassign || onReplaceBlock || onChangeClient || onEditClient) && (
           <>
             <button
               ref={moreTrigger}
@@ -471,6 +475,18 @@ export function EditorHeader({
                       }}
                     >
                       Replace with latest block
+                    </button>
+                  )}
+                  {onEditClient && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onEditClient();
+                      }}
+                    >
+                      Edit client…
                     </button>
                   )}
                   {onChangeClient && (

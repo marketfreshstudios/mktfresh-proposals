@@ -3283,22 +3283,25 @@ export function RecordV4({
       }}
     />
   );
-  const contactAction = canChangeClient(p) ? (
-    <Button
-      className="record-change-client"
-      onClick={() => setClientDialog("change")}
-    >
-      Change client
-    </Button>
-  ) : (
-    contactEditable && (
-      <Button
-        className="record-change-client"
-        onClick={() => setEditContact(true)}
-      >
-        Edit contact
-      </Button>
-    )
+  const contactAction = (contactEditable || canChangeClient(p)) && (
+    <span className="record-client-actions">
+      {contactEditable && (
+        <Button
+          className="record-change-client"
+          onClick={() => setEditContact(true)}
+        >
+          Edit client
+        </Button>
+      )}
+      {canChangeClient(p) && (
+        <Button
+          className="record-change-client"
+          onClick={() => setClientDialog("change")}
+        >
+          Change client
+        </Button>
+      )}
+    </span>
   );
   const facts: ReactNode[] = [
     fact(

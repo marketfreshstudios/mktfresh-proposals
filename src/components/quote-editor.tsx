@@ -1463,16 +1463,29 @@ function QuoteEditorContent({
                 readOnly
               />
             </Field>
-            {!locked && canChangeClient(p) && (
-              <button
-                type="button"
-                className="text-link send-change-client"
-                onClick={async () => {
-                  if (await save()) setClientOpen(true);
-                }}
-              >
-                Change client
-              </button>
+            {!locked && (
+              <div className="send-client-links">
+                <button
+                  type="button"
+                  className="text-link send-edit-client"
+                  onClick={async () => {
+                    if (await save()) setEditClientOpen(true);
+                  }}
+                >
+                  Edit client
+                </button>
+                {canChangeClient(p) && (
+                  <button
+                    type="button"
+                    className="text-link send-change-client"
+                    onClick={async () => {
+                      if (await save()) setClientOpen(true);
+                    }}
+                  >
+                    Change client
+                  </button>
+                )}
+              </div>
             )}
           </>
         )}
@@ -2900,6 +2913,7 @@ function QuoteEditorContent({
             const current = await api<Proposal>(`/api/proposals/${p.id}`);
             revision.current = current.revision;
             latest.current = { ...current, quote: editorQuote(current) };
+            loaded.current = snapshot(latest.current);
             setP(latest.current);
             setLastSaved(current.updated_at);
             onSaved(current);
@@ -2948,6 +2962,13 @@ function QuoteEditorContent({
           !locked && canChangeClient(p)
             ? async () => {
                 if (await save()) setClientOpen(true);
+              }
+            : undefined
+        }
+        onEditClient={
+          !locked
+            ? async () => {
+                if (await save()) setEditClientOpen(true);
               }
             : undefined
         }

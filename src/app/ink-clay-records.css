@@ -3775,3 +3775,10 @@
     justify-content: flex-start;
   }
 }
+/* Edit client and Change client sit side by side under the contact. */
+.ink-clay .record-v4 .record-client-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-self: start;
+}
