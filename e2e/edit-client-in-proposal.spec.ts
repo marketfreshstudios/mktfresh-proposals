@@ -77,3 +77,44 @@ test("Edit client sits in the editor menu and on the proposal details page", asy
   await expect(modal).toHaveCount(0);
   await expect(details).toContainText("Van Doren");
 });
+
+for (const width of [1440, 390])
+  test(`the client signature block's edit bar offers Edit client at ${width}px`, async ({
+    page,
+  }, info) => {
+    const f = await editorFixture(page, false, {});
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/proposals/${f.draft.id}`);
+    await page
+      .locator(".editor-page-sheets[data-layout-settled=true]")
+      .waitFor();
+    const signature = f
+      .active()
+      .content.find(
+        (b: { type: string; role?: string }) =>
+          b.type === "signature_block" && b.role === "client",
+      )!;
+    const block = page.locator(`[data-block-id="block-${signature.id}"]`);
+    await block.scrollIntoViewIfNeeded();
+    await block.click();
+    const action = page
+      .getByRole("button", { name: "Edit client details", exact: true })
+      .filter({ visible: true });
+    await expect(action).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`signature-bar-${width}.png`),
+    });
+    await action.click();
+    const modal = page.getByRole("dialog", {
+      name: `Edit ${f.draft.client.company}`,
+    });
+    await expect(modal).toBeVisible();
+    await modal
+      .getByRole("textbox", { name: "Last name", exact: true })
+      .fill("Van Doren");
+    await modal
+      .getByRole("button", { name: "Save client", exact: true })
+      .click();
+    await expect(modal).toHaveCount(0);
+    await expect(block).toContainText("Van Doren");
+  });

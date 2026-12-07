@@ -2176,6 +2176,19 @@ function QuoteEditorContent({
                   Block settings
                 </BlockAction>
               )}
+              {b.type === "signature_block" &&
+                b.role === "client" &&
+                !locked && (
+                  <BlockAction
+                    barText="Edit client"
+                    menuLabel
+                    onClick={async () => {
+                      if (await save()) setEditClientOpen(true);
+                    }}
+                  >
+                    Edit client details
+                  </BlockAction>
+                )}
               {!["pricing_table", "signature_block"].includes(b.type) && (
                 <BlockAction
                   aria-label="Duplicate block"

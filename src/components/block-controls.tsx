@@ -12,6 +12,7 @@ import {
   Settings2,
   Trash2,
   type LucideIcon,
+  UserPen,
 } from "lucide-react";
 import { ToastSurface } from "./toast-surface";
 export { ToastSurface };
@@ -547,16 +548,20 @@ function menuIconFor(label: string): LucideIcon {
   if (/remove|delete/i.test(label)) return Trash2;
   if (/save|reuse|saved block/i.test(label)) return BookmarkPlus;
   if (/clause/i.test(label)) return ScrollText;
+  if (/client/i.test(label)) return UserPen;
   return Settings2;
 }
 export function BlockAction({
   children,
   variant: _variant,
   menuLabel = false,
+  barText,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: string;
   menuLabel?: boolean;
+  /** Short visible words for the edit bar, in place of an icon. */
+  barText?: string;
 }) {
   const presentation = useContext(BlockActionPresentation);
   const rawLabel =
@@ -585,7 +590,7 @@ export function BlockAction({
       {...props}
       type="button"
       data-editor-chrome
-      className={`block-action ${presentation === "menu" && menuLabel ? "edit-menu-item" : ""} ${/delete/i.test(label) ? "edit-delete" : ""} ${presentation === "bar" && /settings/i.test(label) ? "edit-settings" : ""}`}
+      className={`block-action ${presentation === "menu" && menuLabel ? "edit-menu-item" : ""} ${/delete/i.test(label) ? "edit-delete" : ""} ${presentation === "bar" && (barText || /settings/i.test(label)) ? "edit-settings" : ""}`}
       role={presentation === "menu" ? "menuitem" : undefined}
       onMouseDown={presentation ? (e) => e.preventDefault() : props.onMouseDown}
       aria-label={label}
@@ -602,6 +607,8 @@ export function BlockAction({
           })()}
           <span>{label}</span>
         </>
+      ) : presentation === "bar" && barText ? (
+        <span className="edit-settings-label">{barText}</span>
       ) : presentation === "bar" && /settings/i.test(label) ? (
         <span className="edit-settings-label">Settings</span>
       ) : presentation && icon === "floppy-disk" ? (

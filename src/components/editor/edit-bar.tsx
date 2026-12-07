@@ -272,6 +272,7 @@ function BlockEditBar({
     save = all.find((n) => /save.*reuse/i.test(label(n))),
     remove = all.find((n) => /delete|remove/i.test(label(n))),
     settings = all.find((n) => /settings/i.test(label(n))),
+    editClient = all.find((n) => /^edit client/i.test(label(n))),
     extras = all.filter((n) =>
       /add clause|block style|unwrap columns|copy style|paste style/i.test(
         label(n),
@@ -464,6 +465,7 @@ function BlockEditBar({
                 Settings
               </button>
             )}
+            {editClient}
             <span className="edit-divider" />
           </>
         )}

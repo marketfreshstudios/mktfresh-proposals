@@ -10544,3 +10544,17 @@ body:has(.editor-panel-resize[data-dragging]) {
     transition: none;
   }
 }
+
+/* Worded edit-bar actions (Settings, Edit client, Save) size to their words
+   on phones too, keeping the 44px touch height. */
+@media (pointer: coarse), (max-width: 699px) {
+  .editor-edit-bar
+    :is(
+      .block-action.edit-settings,
+      .block-action[aria-label="Save for reuse"]
+    ) {
+    width: auto;
+    min-width: 44px;
+    padding: 0 10px;
+  }
+}
