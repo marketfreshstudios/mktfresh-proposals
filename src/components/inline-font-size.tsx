@@ -5,9 +5,14 @@ import type { Editor } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
-import { INLINE_FONT_SIZES, isInlineFontSize } from "../lib/inline-font-size";
+import {
+  INLINE_FONT_SIZES,
+  MAX_INLINE_FONT_SIZE,
+  MIN_INLINE_FONT_SIZE,
+  isInlineFontSize,
+} from "../lib/inline-font-size";
 import { ToolbarPopover } from "./toolbar-popover";
-import { Icon } from "./ui";
+import { Button, Icon } from "./ui";
 function ownFontSize(editor: Editor): number | null | "Mixed" {
   const { from, to, empty, $from } = editor.state.selection;
   if (empty)
@@ -202,7 +207,13 @@ export const InlineFontSize = Mark.create({
       getAttrs: (value) => {
         const match = String(value).match(/^(\d+)px$/);
         const size = match ? Number(match[1]) : null;
-        return isInlineFontSize(size) ? { size } : false;
+        // Text pasted from elsewhere keeps only the standard body sizes, so
+        // a web page's own large type doesn't come along.
+        return isInlineFontSize(size) &&
+          size <= 30 &&
+          (INLINE_FONT_SIZES as readonly number[]).includes(size)
+          ? { size }
+          : false;
       },
     },
   ],
@@ -255,6 +266,8 @@ export function FontSizePicker({
   inline?: boolean;
 }) {
   const [open, setOpen] = useState(false),
+    [typed, setTyped] = useState(""),
+    [typedError, setTypedError] = useState(""),
     trigger = useRef<HTMLButtonElement>(null),
     menu = useRef<HTMLDivElement>(null),
     range = useRef<typeof cross>([]);
@@ -287,14 +300,34 @@ export function FontSizePicker({
       editor.view.focus();
     }
   };
+  const largest = Math.min(
+    maxSize ?? MAX_INLINE_FONT_SIZE,
+    MAX_INLINE_FONT_SIZE,
+  );
+  const applyTyped = () => {
+    const size = Number(typed.trim());
+    if (!typed.trim() || !isInlineFontSize(size) || size > largest) {
+      setTypedError(
+        `Enter a whole number from ${MIN_INLINE_FONT_SIZE} to ${largest}.`,
+      );
+      return;
+    }
+    setTyped("");
+    setTypedError("");
+    choose(size);
+  };
   const options = (
     <div
       className="inline-size-menu"
       ref={menu}
       role="menu"
       aria-label="Font size"
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        if (!(e.target as Element).closest(".inline-size-custom"))
+          e.preventDefault();
+      }}
       onKeyDown={(e) => {
+        if ((e.target as Element).closest(".inline-size-custom")) return;
         const buttons = [
           ...e.currentTarget.querySelectorAll<HTMLButtonElement>(
             "button:not(:disabled)",
@@ -310,6 +343,47 @@ export function FontSizePicker({
         }
       }}
     >
+      <form
+        className="inline-size-custom"
+        role="none"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          applyTyped();
+        }}
+      >
+        <label>
+          <span>Type a size</span>
+          <span className="inline-size-custom-field">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={MIN_INLINE_FONT_SIZE}
+              max={largest}
+              step={1}
+              placeholder={
+                typeof value === "number" ? String(value) : "e.g. 54"
+              }
+              value={typed}
+              aria-invalid={typedError ? true : undefined}
+              aria-describedby={typedError ? "inline-size-error" : undefined}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                setTypedError("");
+              }}
+            />
+            <span aria-hidden="true">px</span>
+          </span>
+        </label>
+        <Button type="submit" className="inline-size-apply">
+          Apply
+        </Button>
+        {typedError && (
+          <p id="inline-size-error" role="alert">
+            {typedError}
+          </p>
+        )}
+      </form>
       {[null, ...INLINE_FONT_SIZES].map((size) => (
         <button
           key={size ?? "default"}
@@ -346,6 +420,8 @@ export function FontSizePicker({
             rememberCrossSelection();
             range.current = [...cross];
           }
+          setTyped("");
+          setTypedError("");
           setOpen((v) => !v);
         }}
       >

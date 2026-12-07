@@ -8131,7 +8131,7 @@ nav.sections-nav > .quote-sortable > .drag-handle {
   overflow: auto;
   font: 400 13px/20px var(--font-ui);
 }
-.inline-size-menu button {
+.inline-size-menu > button {
   min-height: 44px;
   padding: 8px 12px;
   text-align: left;
@@ -8139,14 +8139,77 @@ nav.sections-nav > .quote-sortable > .drag-handle {
   background: transparent;
   color: var(--ink);
 }
-.inline-size-menu button:hover,
-.inline-size-menu button:focus-visible {
+.inline-size-menu > button:hover,
+.inline-size-menu > button:focus-visible {
   background: var(--selected);
 }
-.inline-size-menu p {
+.inline-size-menu > p {
   max-width: 240px;
   padding: 8px 12px;
   color: var(--ink-muted);
+}
+.inline-size-custom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 8px 8px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.inline-size-custom label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-muted);
+}
+.inline-size-custom-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border-control, var(--border-strong));
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-muted);
+}
+.inline-size-custom-field:focus-within {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
+}
+.inline-size-custom input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  -moz-appearance: textfield;
+}
+.inline-size-custom input::-webkit-inner-spin-button,
+.inline-size-custom input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.inline-size-custom .inline-size-apply,
+.toolbar-popover.inline-size-popover .inline-size-custom .inline-size-apply {
+  width: auto;
+  min-width: 72px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  justify-content: center;
+  font: 600 13px/1 var(--font-ui);
+  white-space: nowrap;
+}
+.inline-size-custom p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger);
 }
 :is(
     .proposal-typography.proposal-typography.document-reading,
@@ -8165,7 +8228,7 @@ nav.sections-nav > .quote-sortable > .drag-handle {
   border: 0;
 }
 .toolbar-popover.inline-size-popover {
-  width: 200px;
+  width: 248px;
   max-width: calc(100vw - 16px);
   padding: 4px;
 }
