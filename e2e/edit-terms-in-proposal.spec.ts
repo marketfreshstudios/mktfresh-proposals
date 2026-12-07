@@ -69,3 +69,41 @@ for (const width of [1440, 390])
     await body.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`terms-edit-${width}.png`) });
   });
+
+test("the Clause settings body looks like an input box", async ({
+  page,
+}, info) => {
+  const f = await editorFixture(page, false, {
+    content: [
+      {
+        id: crypto.randomUUID(),
+        type: "contract",
+        text: "Terms",
+        clauses: [
+          {
+            id: crypto.randomUUID(),
+            heading: "Payment",
+            body: "Invoices are due in 30 days.",
+            show_when: null,
+          },
+        ],
+      },
+      { id: crypto.randomUUID(), type: "signature_block", role: "client" },
+    ],
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/proposals/${f.draft.id}`);
+  await page.locator(".editor-page-sheets[data-layout-settled=true]").waitFor();
+  const frame = page.getByRole("group", {
+    name: "Proposal clause 1",
+    exact: true,
+  });
+  await frame.focus();
+  await frame.getByRole("button", { name: "Clause settings" }).click();
+  const box = page
+    .locator(".field .plain-clause-text")
+    .filter({ has: page.getByRole("textbox", { name: "Clause body" }) });
+  await expect(box).toHaveCSS("border-top-style", "solid");
+  await expect(box).not.toHaveCSS("border-top-width", "0px");
+  await page.screenshot({ path: info.outputPath("clause-settings-1440.png") });
+});
