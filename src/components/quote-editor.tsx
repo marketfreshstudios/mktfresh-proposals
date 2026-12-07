@@ -2564,11 +2564,42 @@ function QuoteEditorContent({
                           <h3 data-terms-heading={c.id}>
                             <HeadingTokens text={c.heading} map={map} />
                           </h3>
-                          <SourceParagraph
-                            text={c.body}
-                            map={map}
-                            boldRunIns={finalOiotClause(c)}
-                          />
+                          {/* While the settings sheet edits a clause, the page
+                              copy only shows it, so the two never race. */}
+                          {locked || clauseEdit ? (
+                            <SourceParagraph
+                              text={c.body}
+                              map={map}
+                              boldRunIns={finalOiotClause(c)}
+                            />
+                          ) : (
+                            // Same in-place editing as the template's Terms.
+                            <PlainClauseText
+                              label={`Clause ${k + 1} body`}
+                              value={c.body}
+                              boldRunIns={finalOiotClause(c)}
+                              map={map}
+                              onChange={(body) => {
+                                const current = latest.current.content.find(
+                                  (v) => v.id === b.id,
+                                );
+                                const was = current?.clauses?.find(
+                                  (clause) => clause.id === c.id,
+                                );
+                                if (!current?.clauses || was?.body === body)
+                                  return;
+                                patchBlock({
+                                  ...current,
+                                  contract_edited: true,
+                                  clauses: current.clauses.map((clause) =>
+                                    clause.id === c.id
+                                      ? { ...clause, body }
+                                      : clause,
+                                  ),
+                                });
+                              }}
+                            />
+                          )}
                         </div>
                       </BlockFrame>
                     </Sortable>
