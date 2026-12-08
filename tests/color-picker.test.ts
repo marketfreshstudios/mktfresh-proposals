@@ -52,5 +52,9 @@ it("browser CI has eighteen consistent shards and thirty minutes of headroom", a
   expect(browser).toContain(
     "shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]",
   );
-  expect(browser.match(/matrix.shard }}\/18/g)).toHaveLength(2);
+  // The job name and the time-balanced shard list use the same count.
+  expect(browser.match(/matrix.shard }}\/18/g)).toHaveLength(1);
+  expect(browser).toContain(
+    "node scripts/e2e-shard.mjs ${{ matrix.shard }} 18",
+  );
 });

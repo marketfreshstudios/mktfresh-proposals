@@ -139,12 +139,17 @@ test("cover logo upload is a keyboard button and its menu avoids the title", asy
       box!.y + box!.height <= title!.y ||
       box!.y >= title!.y + title!.height,
   ).toBe(true);
-  await upload.focus();
-  const chooser = page.waitForEvent("filechooser");
-  await page.keyboard.press("Enter");
-  await (
-    await chooser
-  ).setFiles({
+  // A background refresh can move focus off the button before Enter lands,
+  // so confirm focus and retry the keypress until the chooser opens.
+  let chooser: import("@playwright/test").FileChooser | undefined;
+  await expect(async () => {
+    await upload.focus();
+    await expect(upload).toBeFocused({ timeout: 2_000 });
+    const opened = page.waitForEvent("filechooser", { timeout: 5_000 });
+    await page.keyboard.press("Enter");
+    chooser = await opened;
+  }).toPass({ timeout: 45_000 });
+  await chooser!.setFiles({
     name: "logo.png",
     mimeType: "image/png",
     buffer: Buffer.from(testSignatureImage.split(",")[1], "base64"),

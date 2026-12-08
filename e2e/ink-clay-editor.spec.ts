@@ -278,7 +278,9 @@ for (const width of [1440, 768, 375]) {
         theme,
       );
       await page.goto(`/proposals/${f.draft.id}`);
-      await expect(page.locator(".quote-workspace")).toBeVisible();
+      await expect(
+        page.locator(".quote-workspace:not(.editor-loading)"),
+      ).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       if (width === 1440) {
         await page

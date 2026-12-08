@@ -111,7 +111,9 @@ test("field panel inserts at the remembered cursor, replaces selection and guide
       staff,
     );
     await page.goto(`/proposals/${active.id}`);
-    await expect(page.locator(".quote-workspace")).toBeVisible();
+    await expect(
+      page.locator(".quote-workspace:not(.editor-loading)"),
+    ).toBeVisible();
     if (width === 375)
       await expect(page.locator(".editor-paper")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

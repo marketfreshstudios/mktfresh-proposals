@@ -427,7 +427,9 @@ test("Clients polish: structured contacts, explicit billing choices, row focus a
         theme,
       );
       await page.goto(`/proposals/${editing.id}`);
-      await expect(page.locator(".quote-workspace")).toBeVisible();
+      await expect(
+        page.locator(".quote-workspace:not(.editor-loading)"),
+      ).toBeVisible();
       if (width === 375)
         await expect(page.locator(".editor-paper")).toBeVisible();
       const chip = page

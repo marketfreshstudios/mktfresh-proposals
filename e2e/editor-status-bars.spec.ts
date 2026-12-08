@@ -56,10 +56,11 @@ async function expectHeaderButtons(page: Page, bar: Locator) {
         expect(actual.background).toBe(outline.background);
       const b = (await button.boundingBox())!;
       const bounds = (await bar.boundingBox())!;
-      expect(b.y - bounds.y).toBeGreaterThanOrEqual(6);
-      expect(bounds.y + bounds.height - b.y - b.height).toBeGreaterThanOrEqual(
-        6,
-      );
+      // Whole pixels: sub-pixel layout can land a hair under 6 at some widths.
+      expect(Math.round(b.y - bounds.y)).toBeGreaterThanOrEqual(6);
+      expect(
+        Math.round(bounds.y + bounds.height - b.y - b.height),
+      ).toBeGreaterThanOrEqual(6);
     }
     expect(await bar.evaluate((el) => getComputedStyle(el).columnGap)).toBe(
       "8px",

@@ -666,7 +666,9 @@ test("Live review: customer, contacts, setup, shared controls, products and font
       ).toBeEnabled();
       await capture("font-upload-license", "7d", width, theme);
       await page.goto(`/proposals/${editing.id}`);
-      await expect(page.locator(".quote-workspace")).toBeVisible();
+      await expect(
+        page.locator(".quote-workspace:not(.editor-loading)"),
+      ).toBeVisible();
       const quotePanel = page.getByRole("tabpanel", { name: "Quote" });
       const openQuote = page.getByRole("button", { name: /^Open Quote\b/ });
       await expect(
