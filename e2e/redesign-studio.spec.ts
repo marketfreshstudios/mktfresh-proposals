@@ -513,7 +513,11 @@ test("Phase 5 Studio, stored signature, fonts, defaults, recovery and state scre
       scenario = "normal";
       release?.();
       await page.goto(`/proposals/${editing.id}`);
-      await expect(page.locator(".quote-workspace")).toBeVisible();
+      // The editor's code loads on demand; wait for the real editor, not its
+      // loading placeholder, before cutting the network.
+      await expect(
+        page.locator(".quote-workspace:not(.editor-loading)"),
+      ).toBeVisible();
       await context.setOffline(true);
       if (width === 375)
         await expect(page.locator(".editor-paper")).toBeVisible();

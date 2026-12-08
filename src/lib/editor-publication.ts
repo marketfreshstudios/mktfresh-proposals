@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Proposal, Version } from "./model";
 import { variables, renderBlocks, versionHash } from "./content";
 import { freezeStyles } from "./proposal-styles";
+export { publishedExpiry, reminderCycle } from "./published-dates";
 
 /** Staff work and client publication are distinct until a readiness-checked commit. */
 export type EditorialWork = Pick<
@@ -60,9 +61,6 @@ export function publicationState(p: Proposal): PublishedState {
     template_style_overrides: p.template_style_overrides,
   });
 }
-export function publishedExpiry(p: Proposal) {
-  return p.published_state ? p.published_state.valid_until : p.valid_until;
-}
 export function publishedPresentation(p: Proposal): Proposal {
   return p.published_state ? { ...p, ...p.published_state } : p;
 }
@@ -106,12 +104,3 @@ export function restorePublishedForSigning(p: Proposal) {
 }
 
 /** Autosaved publications do not start another email/reminder cycle. */
-export function reminderCycle(p: Proposal) {
-  const sent = p.events
-    .filter((e) => ["sent", "reopened"].includes(e.type))
-    .at(-1);
-  return {
-    version: Number(sent?.metadata.version ?? p.versions.length),
-    at: sent?.created_at ?? p.sent_at!,
-  };
-}
