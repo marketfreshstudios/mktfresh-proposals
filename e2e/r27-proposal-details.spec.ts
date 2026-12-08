@@ -583,16 +583,22 @@ test("R27 proposal details: every state at 1440 and the phone frames at 375", as
         ".record-link-field:has(.record-client-link)",
       );
       if (await linkField.count()) {
-        const [field, url, copy] = await Promise.all(
-          [
-            linkField,
-            linkField.locator(".record-client-link .record-link-url"),
-            linkField.locator("button"),
-          ].map((l) => l.first().boundingBox()),
-        );
-        const middle = field!.y + field!.height / 2;
-        expect(Math.abs(url!.y + url!.height / 2 - middle)).toBeLessThan(1.5);
-        expect(Math.abs(copy!.y + copy!.height / 2 - middle)).toBeLessThan(1.5);
+        // One measurement pass, so content settling above the field (such as
+        // an on-demand section) can't shift it between readings.
+        const { middle, url, copy } = await linkField.first().evaluate((el) => {
+          const box = (n: Element | null) => n!.getBoundingClientRect();
+          const field = box(el);
+          const centre = (r: DOMRect) => r.y + r.height / 2;
+          return {
+            middle: centre(field),
+            url: centre(
+              box(el.querySelector(".record-client-link .record-link-url")),
+            ),
+            copy: centre(box(el.querySelector("button"))),
+          };
+        });
+        expect(Math.abs(url - middle)).toBeLessThan(1.5);
+        expect(Math.abs(copy - middle)).toBeLessThan(1.5);
       }
       // Details dividers run the full height of the bar.
       if (fixture.frame !== "4a" && fixture.frame !== "4b") {
