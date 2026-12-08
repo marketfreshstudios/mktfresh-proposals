@@ -1181,11 +1181,7 @@ for (const width of [1440, 768, 375]) {
         "studio-block-editor-1440",
       );
       await page.goto("/studio/connections?view=imports");
-      await audit(
-        "Imports",
-        ".studio-import-summary",
-        "studio-import-1440",
-      );
+      await audit("Imports", ".studio-import-summary", "studio-import-1440");
       await page.goto("/studio/workspace");
       const workspaceShots: Partial<
         Record<(typeof workspaceSections)[number][0], string>
@@ -1223,7 +1219,7 @@ for (const width of [1440, 768, 375]) {
   });
 }
 
-test("Workspace › Writing style starts from Yeswell's rules and saves edits", async ({
+test("Workspace: Writing style starts from Yeswell's rules and saves edits", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
