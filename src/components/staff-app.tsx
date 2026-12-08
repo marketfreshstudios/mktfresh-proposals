@@ -45,51 +45,57 @@ import { staffName, type StaffAccount } from "../lib/staff-account-model";
 import { Sheet, Skeleton } from "./foundation";
 import { DetailsLoading, EditorLoading } from "./proposal-loading";
 import dynamic from "next/dynamic";
+import { loadScreen } from "./load-screen";
 
 // Screens beyond the everyday lists load on first open, so the first visit
 // downloads only the code for Home, Proposals, a proposal's details and
 // Clients. Each shows its own loading state while its code arrives.
 const pageLoading = () => <Skeleton kind="rows" label="Loading…" />;
 const ProposalEditor = dynamic(
-  () => import("./editor").then((m) => m.ProposalEditor),
+  loadScreen(() => import("./editor").then((m) => m.ProposalEditor)),
   { loading: () => <EditorLoading /> },
 );
 const ReportsPage = dynamic(
-  () => import("./reports").then((m) => m.ReportsPage),
+  loadScreen(() => import("./reports").then((m) => m.ReportsPage)),
   { loading: pageLoading },
 );
 const ProposalImport = dynamic(
-  () => import("./proposal-import").then((m) => m.ProposalImport),
+  loadScreen(() => import("./proposal-import").then((m) => m.ProposalImport)),
   { loading: pageLoading },
 );
 const BillingPage = dynamic(
-  () => import("./billing-page").then((m) => m.BillingPage),
+  loadScreen(() => import("./billing-page").then((m) => m.BillingPage)),
   { loading: pageLoading },
 );
 const AccountPage = dynamic(
-  () => import("./account-page").then((m) => m.AccountPage),
+  loadScreen(() => import("./account-page").then((m) => m.AccountPage)),
   { loading: pageLoading },
 );
 const StudioHome = dynamic(
-  () => import("./studio-v3").then((m) => m.StudioHome),
+  loadScreen(() => import("./studio-v3").then((m) => m.StudioHome)),
   { loading: pageLoading },
 );
 const StudioTemplateList = dynamic(
-  () => import("./studio-template-list").then((m) => m.StudioTemplateList),
+  loadScreen(() =>
+    import("./studio-template-list").then((m) => m.StudioTemplateList),
+  ),
   { loading: pageLoading },
 );
 const TeamStudio = dynamic(
-  () => import("./team-studio").then((m) => m.TeamStudio),
+  loadScreen(() => import("./team-studio").then((m) => m.TeamStudio)),
   { loading: pageLoading },
 );
 const EmailsStudio = dynamic(
-  () => import("./email-studio").then((m) => m.EmailsStudio),
+  loadScreen(() => import("./email-studio").then((m) => m.EmailsStudio)),
   { loading: pageLoading },
 );
 const studioScreen = <K extends keyof typeof import("./studio")>(key: K) =>
-  dynamic(() => import("./studio").then((m) => m[key] as never), {
-    loading: pageLoading,
-  });
+  dynamic(
+    loadScreen(() => import("./studio").then((m) => m[key] as never)),
+    {
+      loading: pageLoading,
+    },
+  );
 const WorkspaceStudio = studioScreen(
   "WorkspaceStudio",
 ) as typeof import("./studio").WorkspaceStudio;
@@ -106,7 +112,9 @@ const ActivityStudio = studioScreen(
   "ActivityStudio",
 ) as typeof import("./studio").ActivityStudio;
 const WorkspaceLoading = dynamic(
-  () => import("./workspace-studio").then((m) => m.WorkspaceLoading),
+  loadScreen(() =>
+    import("./workspace-studio").then((m) => m.WorkspaceLoading),
+  ),
   { loading: pageLoading },
 );
 const ConnectionsLoading = studioScreen(

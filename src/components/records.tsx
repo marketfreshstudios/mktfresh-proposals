@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import { loadScreen } from "./load-screen";
 import type { StripeClientSyncResult } from "../lib/stripe-client-sync";
 import { AI_REVIEW_MESSAGE } from "../lib/quote";
 import { declineSummary } from "../lib/decline-reasons";
@@ -168,7 +169,7 @@ import { workspaceBusinessName } from "../lib/business-details";
 // The email preview pulls in the rich-text editor, so it loads when a
 // timeline email is first opened.
 const EmailTimelineBody = dynamic(
-  () => import("./email-studio").then((m) => m.EmailTimelineBody),
+  loadScreen(() => import("./email-studio").then((m) => m.EmailTimelineBody)),
   { loading: () => <p className="muted">Loading email…</p> },
 );
 function timestamp(value: string, data: Data) {
