@@ -32,10 +32,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+        run: npx playwright install chromium
+      # System packages for Chromium and the PDF tools. Ubuntu's mirror can
+      # stall for many minutes, so each attempt is capped and retried.
+      - name: Install system packages
+        timeout-minutes: 10
+        run: bash scripts/ci-apt.sh
       - run: npm run check:neutral
       - run: npm run check:english
       - run: npm run typecheck
@@ -72,10 +74,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+        run: npx playwright install chromium
+      # System packages for Chromium and the PDF tools. Ubuntu's mirror can
+      # stall for many minutes, so each attempt is capped and retried.
+      - name: Install system packages
+        timeout-minutes: 10
+        run: bash scripts/ci-apt.sh
       # Each shard starts its own app and its own temporary database. Shards are
       # balanced by recorded test time (e2e/test-timings.json), so the run ends
       # when the average shard does, not the slowest one.
