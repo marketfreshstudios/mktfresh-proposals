@@ -399,9 +399,15 @@ test("Preview as client opens from the editor with a verified staff session and 
     preview.getByText("Preview, not sent", { exact: true }),
   ).toBeVisible();
   await expect(preview.getByText("Governed by Business state.")).toBeVisible();
-  expect(
-    (await (await request.get(`${auth}/fixture/${owner.id}`)).json()).refreshes,
-  ).toBe(1);
+  // Opening the preview hides the editor tab, and the editor's lock
+  // heartbeat on visibilitychange can refresh the expired session at the
+  // same moment as the preview. Either may win, so one or two refreshes are
+  // both correct; more would mean a refresh loop.
+  const { refreshes } = await (
+    await request.get(`${auth}/fixture/${owner.id}`)
+  ).json();
+  expect(refreshes).toBeGreaterThanOrEqual(1);
+  expect(refreshes).toBeLessThanOrEqual(2);
   if (process.env.CAPTURE_PREVIEW_TERMS === "1") {
     const { mkdir } = await import("node:fs/promises");
     await mkdir("docs/screenshots/client-preview-terms", { recursive: true });
