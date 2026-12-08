@@ -33,11 +33,15 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
-      # The PDF tools' .deb files, so most runs install them offline.
+      # The .deb files this runner kind lacks, so most runs install offline.
+      # Some runners ship Chromium's libraries and some don't, so each kind
+      # (and each runner image) keeps its own cache.
+      - id: runner-kind
+        run: echo "kind=$(dpkg -s libasound2t64 fonts-freefont-ttf >/dev/null 2>&1 && echo full || echo bare)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-v1-${{ runner.os }}-${{ hashFiles('scripts/ci-apt.sh') }}
+          key: apt-debs-v2-${{ runner.os }}-${{ env.ImageVersion }}-${{ steps.runner-kind.outputs.kind }}-${{ hashFiles('scripts/ci-apt.sh') }}
       # System packages for Chromium and the PDF tools. Ubuntu's mirror can
       # stall for many minutes, so each attempt is capped and retried.
       - name: Install system packages
@@ -80,11 +84,15 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
-      # The PDF tools' .deb files, so most runs install them offline.
+      # The .deb files this runner kind lacks, so most runs install offline.
+      # Some runners ship Chromium's libraries and some don't, so each kind
+      # (and each runner image) keeps its own cache.
+      - id: runner-kind
+        run: echo "kind=$(dpkg -s libasound2t64 fonts-freefont-ttf >/dev/null 2>&1 && echo full || echo bare)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-v1-${{ runner.os }}-${{ hashFiles('scripts/ci-apt.sh') }}
+          key: apt-debs-v2-${{ runner.os }}-${{ env.ImageVersion }}-${{ steps.runner-kind.outputs.kind }}-${{ hashFiles('scripts/ci-apt.sh') }}
       # System packages for Chromium and the PDF tools. Ubuntu's mirror can
       # stall for many minutes, so each attempt is capped and retried.
       - name: Install system packages
