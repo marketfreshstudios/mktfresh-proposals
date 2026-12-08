@@ -1,0 +1,127 @@
+/*
+ * Owner, 7 Dec: staff screens use a 14px minimum for anything people read or
+ * click. Only uppercase labels (table headers, eyebrows), status tags and
+ * count bubbles stay at 12px, and the role line under the account name is
+ * 13px.
+ *
+ * This file loads last, and `:root:not(#_)` lifts each rule above the
+ * page-specific rules it corrects, so the floor lives in one place. It never
+ * touches the proposal document (`.proposal-typography`), whose type comes
+ * from the template.
+ */
+
+/* Read-or-click text: 14px. */
+:root:not(#_)
+  :is(
+    /* Tabs */
+    .proposal-views > button,
+    .editor-tabs > button,
+    .studio-segments > a,
+    .studio-filter-chips > button,
+    /* Sidebar */
+    .studio-subnav > a,
+    .account-trigger-label > strong,
+    .workspace-label > strong,
+    /* Buttons and links */
+    .record-change-client,
+    .home-setup-skip,
+    .editor-v2-back,
+    .editor-header-pill,
+    .editor-notice .editor-button,
+    .editor-header-for-client > span,
+    .staff-section-heading > a,
+    .record-fact-note,
+    .record-fact-note > a,
+    .team-connections-note,
+    .team-connections-note > a,
+    .studio-home-list small,
+    .studio-template-card-footer > small,
+    /* Tables and lists */
+    .proposal-row
+      :is(
+        small,
+        .updated-cell,
+        .next-cell,
+        .proposal-name > span,
+        .proposal-owner,
+        .staff-person-name
+      ),
+    .staff-table-row > span:not(.pill, .count-chip, .studio-tag),
+    .catalog-price,
+    .timeline-entry-meta,
+    .team-heading > p,
+    .team-member small,
+    /* Forms */
+    .field > span,
+    .field > small,
+    .proposal-owner-filter,
+    .home-pipeline-range label > span,
+    /* Notes and status lines */
+    .editor-save-status > span,
+    .studio-sync-meta,
+    .workspace-auto-label,
+    .home-setup-label > p,
+    .record-link-field,
+    .record-quote-range,
+    .record-sign-box > small,
+    .record-step-content > span,
+    .record-quote-totals small,
+    .home-pipeline [data-pipeline-amount] ~ span:not(.sr-only),
+    /* Editor side panel */
+    .editor-sections-heading,
+    .section-row > .section-label:not(.page-label),
+    .sections-add-page,
+    .quote-add-picker > summary,
+    .quote-row-caption > small,
+    .editor-sidebar :is(.btn, .muted, small, .eyebrow:not(p)),
+    .editor-panel :is(.btn, .muted, small, .eyebrow:not(p)),
+    .quote-panel :is(.muted, small, span.eyebrow),
+    .quote-add-row .btn,
+    /* Home, records and team */
+    .home-pipeline-legend [data-pipeline-stage-count],
+    .home-setup-group-heading > span,
+    .record-quote-line small,
+    .staff-table-row small,
+    .team-person small,
+    /* Phone layouts */
+    .workspace-section-list > button,
+    .record-disclosure-caption,
+    .team-mobile-label,
+    .studio-phone-account > p,
+    .record-step-summary,
+    .studio-list-intro > p
+  ):not(.proposal-typography *) {
+  font-size: 14px;
+}
+
+/* The role under the account name, and the save status under the title in
+   the phone editor header. */
+:root:not(#_) :is(.account-trigger-label > small, .phone-header-title > small) {
+  font-size: 13px;
+}
+:root:not(#_) .phone-header-title > h1 {
+  font-size: 15px;
+}
+
+/* Captions under icons in the phone tab bars: 12px, so five still fit. */
+:root:not(#_)
+  :is(.bottom-tabs > a > span, .editor-phone-dock > button > small) {
+  font-size: 12px;
+}
+
+/* Uppercase labels, tags and counts: never below 12px. */
+:root:not(#_)
+  :is(
+    .pill,
+    .studio-tag,
+    .section-label.page-label,
+    .editor-sidebar p.eyebrow,
+    .editor-panel p.eyebrow
+  ):not(.proposal-typography *) {
+  font-size: 12px;
+}
+
+/* Header and notice-bar buttons keep a whole-pixel height at 14px. */
+:root:not(#_) :is(.editor-header-pill, .editor-notice .editor-button) {
+  line-height: 18px;
+}

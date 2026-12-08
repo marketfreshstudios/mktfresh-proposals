@@ -37,6 +37,8 @@ import "./staff-tables.css";
 import "./staff-account.css";
 import "./staff-headings.css";
 import "./toast.css";
+// Loads last: the 14px text floor for staff screens.
+import "./type-floor.css";
 
 // iPhone and iPad zoom into any field whose text is under 16px when it is
 // focused. maximum-scale=1 stops that on iOS, which still allows pinch zoom.
