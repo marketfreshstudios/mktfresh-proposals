@@ -1536,7 +1536,11 @@
 }
 .client-table-row {
   border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  /* Owner, 7 Dec: 14px, the same as proposal rows. */
+  font-size: 14px;
+}
+.client-table-row > strong[data-label="Company"] {
+  font-size: 15px;
 }
 .client-table-row > * {
   min-width: 0;
