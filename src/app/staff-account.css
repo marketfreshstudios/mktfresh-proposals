@@ -620,6 +620,9 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  /* A photo avatar has no text baseline, so without this a name with a
+     photo sits higher than one with initials. */
+  vertical-align: middle;
 }
 .staff-foundation .staff-person-avatar {
   width: 24px;
