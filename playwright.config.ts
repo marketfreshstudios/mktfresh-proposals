@@ -8,6 +8,11 @@ process.env.APP_URL = "http://127.0.0.1:3100";
 export default defineConfig({
   testDir: "e2e",
   workers: 1,
+  // Shards split by test, not by file, so one long file can't hold up a
+  // whole CI run. Tests still run one at a time within a shard.
+  fullyParallel: true,
+  // CI logs each test with its time, so slow tests are easy to find.
+  reporter: process.env.CI ? [["list"]] : undefined,
   timeout: 120000,
   use: {
     baseURL: "http://127.0.0.1:3100",
