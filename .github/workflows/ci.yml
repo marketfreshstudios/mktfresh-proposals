@@ -33,6 +33,11 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
+      # The PDF tools' .deb files, so most runs install them offline.
+      - uses: actions/cache@v4
+        with:
+          path: ~/apt-debs
+          key: apt-debs-v1-${{ runner.os }}-${{ hashFiles('scripts/ci-apt.sh') }}
       # System packages for Chromium and the PDF tools. Ubuntu's mirror can
       # stall for many minutes, so each attempt is capped and retried.
       - name: Install system packages
@@ -75,6 +80,11 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
+      # The PDF tools' .deb files, so most runs install them offline.
+      - uses: actions/cache@v4
+        with:
+          path: ~/apt-debs
+          key: apt-debs-v1-${{ runner.os }}-${{ hashFiles('scripts/ci-apt.sh') }}
       # System packages for Chromium and the PDF tools. Ubuntu's mirror can
       # stall for many minutes, so each attempt is capped and retried.
       - name: Install system packages
