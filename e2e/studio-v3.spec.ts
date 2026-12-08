@@ -260,9 +260,10 @@ test("template cards show inset preview sheets with resolved titles at every wid
       "font-weight",
       "600",
     );
+    // Owner, 7 Dec: 14px floor for staff text.
     await expect(card.locator(".studio-template-card-footer small")).toHaveCSS(
       "font-size",
-      "13px",
+      "14px",
     );
     await expect(card.locator(".studio-template-card-footer small")).toHaveCSS(
       "font-weight",
