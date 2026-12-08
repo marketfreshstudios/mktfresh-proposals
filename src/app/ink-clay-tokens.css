@@ -56,9 +56,10 @@
   --st-draft-soft: #e4eaed;
   --st-draft-ink: #3c4a50;
   --st-draft-strong: #7f8e94;
-  --st-sent-soft: #dce8ec;
-  --st-sent-ink: #13303a;
-  --st-sent-strong: #6f97a3;
+  /* Owner, 7 Dec: Sent is a clear blue so it never reads as Draft. */
+  --st-sent-soft: #dbe7fb;
+  --st-sent-ink: #0f3f86;
+  --st-sent-strong: #2f6fd6;
   --st-viewed-soft: #f7ebcb;
   --st-viewed-ink: #7a5200;
   --st-viewed-strong: #c08a12;
@@ -132,8 +133,8 @@
   /* paper-* stay identical to light */
   --st-draft-soft: #2a3236;
   --st-draft-ink: #d2dce0;
-  --st-sent-soft: #1d3640;
-  --st-sent-ink: #bfd6dd;
+  --st-sent-soft: #152a4d;
+  --st-sent-ink: #a9c8f5;
   --st-viewed-soft: #3a2e0e;
   --st-viewed-ink: #f0c866;
   --st-won-soft: #143222;
