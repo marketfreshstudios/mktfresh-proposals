@@ -1,6 +1,6 @@
 import type { Job, Proposal } from "./model";
 import { automaticRemindersEnabled, isAutomaticReminder } from "./delivery";
-import { publishedExpiry, reminderCycle } from "./editor-publication";
+import { publishedExpiry, reminderCycle } from "./published-dates";
 import { afterLocalDays, nextBusinessMorning } from "./reminder-time";
 
 export function cycleViewedAt(p: Proposal) {
