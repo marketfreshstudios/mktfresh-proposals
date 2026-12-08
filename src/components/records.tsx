@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import type { StripeClientSyncResult } from "../lib/stripe-client-sync";
 import { AI_REVIEW_MESSAGE } from "../lib/quote";
 import { declineSummary } from "../lib/decline-reasons";
@@ -90,7 +91,6 @@ import {
 } from "../lib/stripe-subscription-link";
 import { QuickBooksBilling } from "./quickbooks-billing";
 import { quickBooksCustomerReview } from "../lib/qbo-mapping";
-import { EmailTimelineBody } from "./email-studio";
 import type { EmailLog } from "../lib/email-templates";
 import { engagementAgo, engagementDuration } from "../lib/engagement";
 import { HomeSetup } from "./home-setup";
@@ -165,6 +165,12 @@ import { useMoney } from "./money-context";
 import { CreateClientModal } from "./client-picker";
 import { TableRowAction } from "./table-row-action";
 import { workspaceBusinessName } from "../lib/business-details";
+// The email preview pulls in the rich-text editor, so it loads when a
+// timeline email is first opened.
+const EmailTimelineBody = dynamic(
+  () => import("./email-studio").then((m) => m.EmailTimelineBody),
+  { loading: () => <p className="muted">Loading email…</p> },
+);
 function timestamp(value: string, data: Data) {
   return formatStaffDate(value, data.account, {
     dateStyle: "medium",

@@ -1,7 +1,5 @@
 "use client";
-import { ProposalImport } from "./proposal-import";
 import type { PlanState } from "../lib/plan";
-import { BillingPage } from "./billing-page";
 import { withCount } from "../lib/count-label";
 import { StaffTable, StaffTableEmpty, StaffNativeTable } from "./staff-table";
 import { Select, PasswordInput } from "./form-controls";
@@ -18,22 +16,17 @@ import {
   StaffAccessState,
   TwoStepSignIn,
 } from "./staff-security-auth";
-import { StudioTemplateList } from "./studio-template-list";
-import { StudioHome } from "./studio-v3";
-import { TeamStudio } from "./team-studio";
 import {
   BillingConnectionDetail,
   ConnectionDetailLoading,
   connectionDetails,
 } from "./connection-detail";
-import { WorkspaceLoading } from "./workspace-studio";
 import { Disclosure } from "./ui";
 import { DialogActions } from "./dialog-actions";
 import {
   connectionStatus,
   type ConnectionStatus,
 } from "../lib/workspace-setup";
-import { EmailsStudio } from "./email-studio";
 import { ContactToast } from "./contact-value";
 import {
   HomeV4,
@@ -43,24 +36,82 @@ import {
   RecordV4,
   ClientsV4,
 } from "./records";
-import { ReportsPage } from "./reports";
 import { reportDrillSchema, reportFiltersSchema } from "../lib/report-filters";
-import {
-  WorkspaceStudio,
-  CatalogStudio,
-  TemplatesStudio,
-  ConnectionsStudio,
-  ConnectionsLoading,
-  ActivityStudio,
-} from "./studio";
 import { ClientPicker } from "./client-picker";
 import { ValidityField } from "./validity-field";
 import { defaultValidUntil } from "../lib/validity";
 import { StaffShell, forgetShellIdentity } from "./staff-shell";
-import { AccountPage } from "./account-page";
 import { staffName, type StaffAccount } from "../lib/staff-account-model";
 import { Sheet, Skeleton } from "./foundation";
 import { DetailsLoading, EditorLoading } from "./proposal-loading";
+import dynamic from "next/dynamic";
+
+// Screens beyond the everyday lists load on first open, so the first visit
+// downloads only the code for Home, Proposals, a proposal's details and
+// Clients. Each shows its own loading state while its code arrives.
+const pageLoading = () => <Skeleton kind="rows" label="Loading…" />;
+const ProposalEditor = dynamic(
+  () => import("./editor").then((m) => m.ProposalEditor),
+  { loading: () => <EditorLoading /> },
+);
+const ReportsPage = dynamic(
+  () => import("./reports").then((m) => m.ReportsPage),
+  { loading: pageLoading },
+);
+const ProposalImport = dynamic(
+  () => import("./proposal-import").then((m) => m.ProposalImport),
+  { loading: pageLoading },
+);
+const BillingPage = dynamic(
+  () => import("./billing-page").then((m) => m.BillingPage),
+  { loading: pageLoading },
+);
+const AccountPage = dynamic(
+  () => import("./account-page").then((m) => m.AccountPage),
+  { loading: pageLoading },
+);
+const StudioHome = dynamic(
+  () => import("./studio-v3").then((m) => m.StudioHome),
+  { loading: pageLoading },
+);
+const StudioTemplateList = dynamic(
+  () => import("./studio-template-list").then((m) => m.StudioTemplateList),
+  { loading: pageLoading },
+);
+const TeamStudio = dynamic(
+  () => import("./team-studio").then((m) => m.TeamStudio),
+  { loading: pageLoading },
+);
+const EmailsStudio = dynamic(
+  () => import("./email-studio").then((m) => m.EmailsStudio),
+  { loading: pageLoading },
+);
+const studioScreen = <K extends keyof typeof import("./studio")>(key: K) =>
+  dynamic(() => import("./studio").then((m) => m[key] as never), {
+    loading: pageLoading,
+  });
+const WorkspaceStudio = studioScreen(
+  "WorkspaceStudio",
+) as typeof import("./studio").WorkspaceStudio;
+const CatalogStudio = studioScreen(
+  "CatalogStudio",
+) as typeof import("./studio").CatalogStudio;
+const TemplatesStudio = studioScreen(
+  "TemplatesStudio",
+) as typeof import("./studio").TemplatesStudio;
+const ConnectionsStudio = studioScreen(
+  "ConnectionsStudio",
+) as typeof import("./studio").ConnectionsStudio;
+const ActivityStudio = studioScreen(
+  "ActivityStudio",
+) as typeof import("./studio").ActivityStudio;
+const WorkspaceLoading = dynamic(
+  () => import("./workspace-studio").then((m) => m.WorkspaceLoading),
+  { loading: pageLoading },
+);
+const ConnectionsLoading = studioScreen(
+  "ConnectionsLoading",
+) as typeof import("./studio").ConnectionsLoading;
 import { staffRoute, studioRoutes, type StaffQuery } from "../lib/staff-routes";
 import { withDraftSettings } from "../lib/proposal-settings";
 import type { ReferenceDocument } from "../lib/documents";
@@ -83,7 +134,6 @@ import {
   date,
   Icon,
 } from "./ui";
-import { ProposalEditor } from "./editor";
 import { renderBlocks, variables } from "../lib/presentation";
 import { readiness } from "../lib/quote";
 import { PlaybookDraftSchema } from "../lib/playbook";
