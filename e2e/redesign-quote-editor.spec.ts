@@ -183,7 +183,9 @@ test("Quote model editor: responsive sections, prices, alternatives, keyboard, r
     for (const width of [375, 768, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/proposals/${active.id}`);
-      await expect(page.locator(".quote-workspace")).toBeVisible();
+      await expect(
+        page.locator(".quote-workspace:not(.editor-loading)"),
+      ).toBeVisible();
       if (width === 375) {
         await capture("sections", "2c", width, theme);
         await expect(page.locator(".editor-paper")).toBeVisible();

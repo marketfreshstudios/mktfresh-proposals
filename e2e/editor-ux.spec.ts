@@ -178,7 +178,9 @@ test("editor UX evidence and interactions", async ({ page, context }) => {
       : [375, 768, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/proposals/${active.id}`);
-      await expect(page.locator(".quote-workspace")).toBeVisible();
+      await expect(
+        page.locator(".quote-workspace:not(.editor-loading)"),
+      ).toBeVisible();
       if (width === 375)
         await expect(page.locator(".editor-paper")).toBeVisible();
       if (stage === "after") {
@@ -625,7 +627,9 @@ test("editor UX evidence and interactions", async ({ page, context }) => {
       staff,
     );
     await page.goto(`/proposals/${active.id}`);
-    await expect(page.locator(".quote-workspace")).toBeVisible();
+    await expect(
+      page.locator(".quote-workspace:not(.editor-loading)"),
+    ).toBeVisible();
     await expect(page.locator(".document-page-count")).toHaveAttribute(
       "data-page-count",
       /[0-9]+/,

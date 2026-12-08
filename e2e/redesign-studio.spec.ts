@@ -266,7 +266,9 @@ test("Phase 5 Studio, stored signature, fonts, defaults, recovery and state scre
     .getByRole("combobox", { name: "Template", exact: true })
     .selectOption(draft.template_id!);
   await page.getByRole("button", { name: "Create draft", exact: true }).click();
-  await expect(page.locator(".quote-workspace")).toBeVisible();
+  await expect(
+    page.locator(".quote-workspace:not(.editor-loading)"),
+  ).toBeVisible();
   const defaultDraft = (await repo.list()).find(
     (p) => p.title === "Workspace validity default",
   )!;
@@ -609,7 +611,9 @@ test("Phase 5 Studio, stored signature, fonts, defaults, recovery and state scre
       ).toBeVisible();
       await capture("assistant-offline", "8k", width, theme);
       await page.goto(`/proposals/${editing.id}?view=send`);
-      await expect(page.locator(".quote-workspace")).toBeVisible();
+      await expect(
+        page.locator(".quote-workspace:not(.editor-loading)"),
+      ).toBeVisible();
       await expect(
         page
           .getByRole("tab", { name: "Send", exact: true })
