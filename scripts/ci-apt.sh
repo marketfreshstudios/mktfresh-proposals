@@ -25,9 +25,10 @@ if ls "$DEBS"/*.deb >/dev/null 2>&1 &&
 fi
 
 # 2. Online, capped and retried.
+# The dry run lists each missing package (dependencies included) on its own
+# indented line after "Missing system dependencies".
 packages=$(npx playwright install-deps --dry-run chromium 2>/dev/null |
-  grep -o -- '--no-install-recommends[^"]*' | head -1 |
-  sed 's/--no-install-recommends//')
+  sed -n 's/^  \([a-z0-9][a-z0-9.+:-]*\)$/\1/p' | tr '\n' ' ')
 mkdir -p "$DEBS"
 for attempt in 1 2 3; do
   # Downloads land in $DEBS and are kept, so the cache holds exactly the
