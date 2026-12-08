@@ -30,19 +30,15 @@ packages=$(npx playwright install-deps --dry-run chromium 2>/dev/null |
   sed 's/--no-install-recommends//')
 mkdir -p "$DEBS"
 for attempt in 1 2 3; do
+  # Downloads land in $DEBS and are kept, so the cache holds exactly the
+  # packages this runner lacked, dependencies included. -f repairs a
+  # half-finished offline install.
   if sudo timeout -k 10 150 apt-get "${APT[@]}" update -q &&
     sudo timeout -k 10 300 env DEBIAN_FRONTEND=noninteractive apt-get "${APT[@]}" \
-      install -y -q --no-install-recommends $packages poppler-utils &&
+      -o Dir::Cache::archives="$DEBS" -o APT::Keep-Downloaded-Packages=true \
+      install -y -q -f --no-install-recommends $packages poppler-utils &&
     { [ -n "$packages" ] || chromium_ready ||
       timeout -k 10 300 npx playwright install-deps chromium; }; then
-    # Keep the PDF tools' packages (poppler-utils and the poppler libraries
-    # it needs) for the next run's offline install.
-    pdf=$(apt-cache depends --recurse --no-recommends --no-suggests \
-      --no-conflicts --no-breaks --no-replaces --no-enhances poppler-utils \
-      2>/dev/null | grep -E '^[a-z0-9]' | grep -i poppler | sort -u | tr '\n' ' ')
-    sudo timeout -k 10 120 apt-get "${APT[@]}" install -y -q --reinstall \
-      --download-only -o Dir::Cache::archives="$DEBS" ${pdf:-poppler-utils} \
-      >/dev/null 2>&1 || true
     sudo rm -rf "$DEBS/partial" "$DEBS/lock" 2>/dev/null || true
     sudo chown -R "$(id -u)" "$DEBS" 2>/dev/null || true
     exit 0
