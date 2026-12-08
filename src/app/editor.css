@@ -2301,10 +2301,47 @@
   white-space: nowrap;
   min-width: 0;
 }
-.editor-notice-stale,
 .editor-notice-error {
   background: var(--danger-soft);
   color: var(--danger);
+}
+/* Owner, 7 Dec: "Claude updated this draft" must be easy to notice out of
+   the corner of the eye. Solid blue reads as news, not an error, and stays
+   apart from the yellow editing-lock bar. */
+.editor-notice-stale {
+  background: #1a5fb4;
+  color: #ffffff;
+  border-bottom: 1px solid #0c3d78;
+  animation: editor-notice-in 220ms ease-out;
+}
+.editor-notice.editor-notice-stale .editor-button.editor-button {
+  --button-fill: #ffffff;
+  --button-outline: #ffffff;
+  --button-label: #0c3d78;
+  --button-wash: #ffffff;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0c3d78;
+}
+.editor-notice.editor-notice-stale .editor-button.editor-button:hover {
+  --button-fill: #e6f0fb;
+  --button-wash: #e6f0fb;
+  background: #e6f0fb;
+}
+[data-theme="dark"] .editor-notice-stale {
+  background: #2563b8;
+  border-bottom-color: #4f8fdf;
+}
+@keyframes editor-notice-in {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-notice-stale {
+    animation: none;
+  }
 }
 /* Someone else holds the editing lock: a clear yellow warning. */
 .editor-notice-lock {

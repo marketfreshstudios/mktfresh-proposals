@@ -44,7 +44,15 @@ async function expectHeaderButtons(page: Page, bar: Locator) {
       expect(actual.radius).toBe(outline.radius);
       expect(actual.font).toBe(outline.font);
       expect(actual.padding).toEqual(outline.padding);
-      if (!(await button.evaluate((el) => el.classList.contains("action"))))
+      // Owner, 7 Dec: the solid blue update bar has a white Reload.
+      if (await bar.evaluate((el) => el.matches(".editor-notice-stale"))) {
+        expect(actual.background).toBe("rgb(255, 255, 255)");
+        expect(
+          await bar.evaluate((el) => getComputedStyle(el).backgroundColor),
+        ).toMatch(/^rgb\((26, 95, 180|37, 99, 184)\)$/);
+      } else if (
+        !(await button.evaluate((el) => el.classList.contains("action")))
+      )
         expect(actual.background).toBe(outline.background);
       const b = (await button.boundingBox())!;
       const bounds = (await bar.boundingBox())!;
