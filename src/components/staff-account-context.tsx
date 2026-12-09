@@ -42,7 +42,7 @@ type AccountContext = {
   save: (
     patch: StaffAccountPatch,
     undo?: StaffAccountPatch,
-    options?: { quiet?: boolean },
+    options?: { quiet?: boolean; message?: string },
   ) => Promise<StaffAccount | undefined>;
   setTheme: (theme: StaffTheme) => Promise<void>;
   accept: (account: StaffAccount) => void;
@@ -65,6 +65,7 @@ export function StaffAccountProvider({
   const [toast, setToast] = useState<{
     undo?: StaffAccountPatch;
     error?: string;
+    message?: string;
   } | null>(null);
   const queue = useRef(Promise.resolve<unknown>(undefined));
   useEffect(() => {
@@ -82,7 +83,7 @@ export function StaffAccountProvider({
   function save(
     patch: StaffAccountPatch,
     undo?: StaffAccountPatch,
-    options?: { quiet?: boolean },
+    options?: { quiet?: boolean; message?: string },
   ) {
     const operation = queue.current
       .catch(() => {})
@@ -92,7 +93,7 @@ export function StaffAccountProvider({
           body: JSON.stringify(patch),
         });
         accept(next);
-        if (!options?.quiet) setToast({ undo });
+        if (!options?.quiet) setToast({ undo, message: options?.message });
         return next;
       });
     queue.current = operation;
@@ -132,7 +133,7 @@ export function StaffAccountProvider({
           role={toast.error ? "alert" : "status"}
           onDismiss={() => setToast(null)}
         >
-          <span>{toast.error ?? "Saved"}</span>
+          <span>{toast.error ?? toast.message ?? "Saved"}</span>
           {toast.undo && (
             <button
               className="btn"

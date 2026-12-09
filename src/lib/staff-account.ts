@@ -67,6 +67,7 @@ function accountView(saved: SavedAccount | null, name: string): StaffAccount {
       : {}),
     notifications: saved?.notifications ?? {},
     own_proposals_only: saved?.own_proposals_only ?? false,
+    dismissed_attention: saved?.dismissed_attention ?? [],
     photo_url: saved?.photo_path
       ? staffPhotoUrl(saved.id, saved.photo_path)
       : null,

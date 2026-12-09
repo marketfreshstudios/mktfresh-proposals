@@ -272,7 +272,9 @@ test("Home animates Pipeline amounts and stage widths without moving its section
   await expect(
     page.getByRole("link", { name: "Extend Local visibility" }),
   ).toHaveAttribute("href", `/proposals/${cedar.id}?view=send`);
-  await expect(page.locator(".home-attention-row .btn")).toHaveText([
+  await expect(
+    page.locator(".home-attention-row .btn:not(.home-attention-dismiss)"),
+  ).toHaveText([
     "Review",
     "Sign Oak & Pine Bakery: Care renewal",
     "Remind",

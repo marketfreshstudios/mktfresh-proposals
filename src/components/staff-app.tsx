@@ -503,7 +503,7 @@ function StaffAppContent({
   } else if (section === "proposals" && !id && !reportShell) {
     subtitle = pageData
       ? withCount(
-          pageData.proposals.filter((proposal) => inView(proposal, "all"))
+          pageData.proposals.filter((proposal) => inView(proposal, "active"))
             .length,
           "proposal",
         )
@@ -534,7 +534,7 @@ function StaffAppContent({
       content = (
         <ProposalListV4
           data={pageData}
-          initialView={typeof query.view === "string" ? query.view : "all"}
+          initialView={typeof query.view === "string" ? query.view : "active"}
           onChanged={(next) =>
             setData(
               (current) =>

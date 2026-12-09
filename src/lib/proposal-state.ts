@@ -4,6 +4,7 @@ import { afterLocalDays } from "./reminder-time";
 import { quoteSublines } from "./quote-model";
 import { subscriptionNotLinked } from "./stripe-subscription-link";
 export const listViews = [
+  "Active",
   "All",
   "Drafts",
   "Sent",
@@ -98,6 +99,8 @@ export function inView(p: Proposal, view: string) {
     return false;
   return (
     {
+      // Owner 9 Dec: the default view leaves out lost proposals.
+      active: p.status !== "declined",
       all: true,
       drafts: p.status === "draft",
       sent: ["sent", "viewed"].includes(p.status),

@@ -84,7 +84,7 @@ test("tab sets and real record and editor navigation use readable shared styles"
   const f = await editorFixture(page);
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/proposals");
-  await expectStraightTabIndicator(page.getByRole("tab", { name: /^All/ }));
+  await expectStraightTabIndicator(page.getByRole("tab", { name: /^Active/ }));
   await expectTabFocus(page.getByRole("tab", { name: /^Drafts/ }));
   await expectStraightTabIndicator(page.getByRole("tab", { name: /^Drafts/ }));
   await screenshot(page, "proposal-tabs-1440");
