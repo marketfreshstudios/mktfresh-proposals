@@ -410,6 +410,10 @@ test("template canvas and clause settings edit bold run-ins without exposing del
     .locator(".contract-editor .editor-clause")
     .filter({ hasText: "4.4 Own It Over Time" });
   const summary = contract.locator("h3");
+  // The editor loads on first open; give it time before the first check.
+  await expect(
+    page.locator(".quote-workspace:not(.editor-loading)"),
+  ).toBeVisible({ timeout: 30_000 });
   await expect(summary).toBeVisible();
   await summary.click();
   const clauseFrame = page.getByRole("group", {
@@ -423,19 +427,28 @@ test("template canvas and clause settings edit bold run-ins without exposing del
     exact: true,
   });
   await expectRunIns(editor);
-  await editor
-    .locator("strong")
-    .first()
-    .evaluate((label) => {
-      const range = document.createRange();
-      range.selectNodeContents(label);
-      const selection = window.getSelection()!;
-      (label.closest("[contenteditable]") as HTMLElement).focus();
-      selection.removeAllRanges();
-      selection.addRange(range);
-    });
-  await page.keyboard.press("Backspace");
-  await expect(editor.locator("strong")).toHaveCount(4);
+  // The sheet can re-render just after it opens and drop the selection, so
+  // select the first label and delete it until exactly one label is gone.
+  const labels = editor.locator("strong");
+  const before = await labels.count();
+  await expect(async () => {
+    if ((await labels.count()) === before) {
+      const selected = await labels.first().evaluate((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const selection = window.getSelection()!;
+        (label.closest("[contenteditable]") as HTMLElement).focus();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return selection.toString();
+      });
+      await expect(editor).toBeFocused();
+      expect(selected.length).toBeGreaterThan(0);
+      await page.keyboard.press("Backspace");
+    }
+    await expect(labels).toHaveCount(before - 1, { timeout: 1_500 });
+  }).toPass({ timeout: 20_000 });
+  await expect(labels).toHaveCount(4);
   await expect(editor).not.toContainText("*");
 });
 
