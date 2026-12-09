@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { loadScreen } from "./load-screen";
 import type { StripeClientSyncResult } from "../lib/stripe-client-sync";
 import { AI_REVIEW_MESSAGE } from "../lib/quote";
-import { declineSummary } from "../lib/decline-reasons";
+import { declineReasonLabels, declineSummary } from "../lib/decline-reasons";
 import { NewLink, useReadOnly } from "./workspace-plan";
 import { ToastSurface } from "./toast-surface";
 import { useStaffAccount } from "./staff-account-context";
@@ -1362,6 +1362,37 @@ function attentionKey(kind: string, p: Proposal) {
                 .join(",")
             : client?.signed_at;
   return `${kind}:${p.id}:${moment ?? ""}`;
+}
+/** Owner 9 Dec (option A): the lost reason sits in its own panel in the
+ * record header, as reason tags with the client's own words quoted. */
+function LostReason({
+  label,
+  reasons,
+  note,
+  empty,
+}: {
+  label: string;
+  reasons: string[];
+  note: string;
+  empty: string;
+}) {
+  return (
+    <div className="record-lost-reason">
+      <span className="t-eyebrow">{label}</span>
+      {reasons.length > 0 && (
+        <ul className="record-lost-tags">
+          {reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      )}
+      {note ? (
+        <blockquote>“{note}”</blockquote>
+      ) : (
+        !reasons.length && <p>{empty}</p>
+      )}
+    </div>
+  );
 }
 function HomeIntro({
   title,
@@ -3110,7 +3141,14 @@ export function RecordV4({
     nextStep = {
       eyebrow: "Marked as lost",
       title: "You marked this proposal as lost.",
-      detail: `Marked by ${person(p.marked_lost_by!, data)}${outcome ? ` on ${shortDate(outcome.created_at)}` : ""}. ${declineReason ? `Note: “${declineReason}”` : "The client link is closed."}`,
+      detail: (
+        <LostReason
+          label={`Marked by ${person(p.marked_lost_by!, data)}${outcome ? ` | ${shortDate(outcome.created_at)}` : ""}`}
+          reasons={[]}
+          note={declineReason}
+          empty="No note was added. The client link is closed."
+        />
+      ),
       actions: canReopen
         ? [reopen("Mark as sent again")]
         : [duplicate("Duplicate as new draft")],
@@ -3119,9 +3157,18 @@ export function RecordV4({
     nextStep = {
       eyebrow: `Declined by ${FirstName}`,
       title: `${FirstName} decided not to go ahead.`,
-      detail: outcome
-        ? `Declined ${shortDate(outcome.created_at)}${declineSummary(outcome.metadata) ? `. ${declineSummary(outcome.metadata)}` : "."}`
-        : "The client link is closed.",
+      detail: (
+        <LostReason
+          label={`Why ${FirstName} said no${outcome ? ` | ${shortDate(outcome.created_at)}` : ""}`}
+          reasons={outcome ? declineReasonLabels(outcome.metadata.reasons) : []}
+          note={
+            typeof outcome?.metadata.note === "string"
+              ? outcome.metadata.note.trim()
+              : ""
+          }
+          empty={`${FirstName} didn't give a reason. The client link is closed.`}
+        />
+      ),
       actions: [
         duplicate("Duplicate as new draft"),
         p.client.email && (

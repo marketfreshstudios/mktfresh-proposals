@@ -113,6 +113,19 @@ test("lost proposals leave Active, show on Home with the reason, and attention i
   await expect(page).toHaveURL(/\?view=all$/);
   await expect(page.getByText(p.title).first()).toBeVisible();
 
+  await page.goto(`/proposals/${p.id}?view=record`);
+  const reason = page.locator(".record-lost-reason");
+  await expect(reason.locator(".t-eyebrow")).toHaveText(
+    /^Why Maria said no \| /,
+  );
+  await expect(reason.locator(".record-lost-tags li")).toHaveText([
+    "The price is more than we planned",
+    "The timing isn't right",
+  ]);
+  await expect(reason.locator("blockquote")).toHaveText(
+    "“Wait until the spring.”",
+  );
+
   await page.goto("/");
   const row = page.locator('.home-attention-row[data-kind="lost"]', {
     hasText: p.title,
