@@ -5521,7 +5521,7 @@ export function ClientsV4({
           activity.map(({ proposal, entry }) => (
             <a
               className="staff-table-row"
-              key={entry.id}
+              key={`${proposal.id}:${entry.id}`}
               href={`/proposals/${proposal.id}?view=evidence#event-${entry.id}`}
             >
               <span>
