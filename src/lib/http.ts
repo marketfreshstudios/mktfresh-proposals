@@ -2789,7 +2789,9 @@ async function handleRoute(
             events: q.has("client")
               ? p.events.slice(-5).map(({ ip, user_agent, ...event }) => event)
               : p.events.filter((e) =>
-                  ["viewed", "marked_won", "marked_lost"].includes(e.type),
+                  ["viewed", "marked_won", "marked_lost", "declined"].includes(
+                    e.type,
+                  ),
                 ),
           })),
         });

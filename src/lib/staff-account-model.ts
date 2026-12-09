@@ -113,6 +113,8 @@ export const StaffAccountPatchSchema = z
     home_pipeline_range: z.enum(homePipelineRanges).optional(),
     notifications: notificationValues.optional(),
     own_proposals_only: z.boolean().optional(),
+    /** Home "Needs your attention" items this person dismissed. */
+    dismissed_attention: z.array(z.string().max(160)).max(400).optional(),
   })
   .strict();
 
@@ -129,6 +131,7 @@ export type StaffAccount = {
   home_pipeline_range?: HomePipelineRange;
   notifications: Partial<Record<AccountNotification, boolean>>;
   own_proposals_only: boolean;
+  dismissed_attention?: string[];
   photo_url: string | null;
 };
 /** The signature used when someone hasn't written their own. */

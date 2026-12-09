@@ -906,3 +906,15 @@ it("Postgres deletes only never-sent archived drafts and retains their original 
     await db.close();
   }
 });
+
+it("Active leaves out lost proposals; All keeps them", async () => {
+  const { draft } = await setup();
+  const lost = { ...draft, status: "declined" as const };
+  expect(inView(draft, "active")).toBe(true);
+  expect(inView(lost, "active")).toBe(false);
+  expect(inView(lost, "all")).toBe(true);
+  expect(inView(lost, "lost")).toBe(true);
+  expect(inView({ ...lost, archived_at: draft.created_at }, "active")).toBe(
+    false,
+  );
+});

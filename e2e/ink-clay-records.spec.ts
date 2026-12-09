@@ -329,8 +329,9 @@ test("Home, list views and action slots use the existing proposal states", async
   await page.goto("/proposals");
   const tabs = page.getByRole("tablist", { name: "Proposal views" });
   const proposalCount = page.locator(".page-header p");
-  await expect(proposalCount).toHaveText("9 proposals");
+  await expect(proposalCount).toHaveText("8 proposals");
   await expect(tabs.getByRole("tab")).toHaveText([
+    "Active 8",
     "All 9",
     "Drafts 1",
     "Sent 2",
@@ -409,7 +410,7 @@ test("Home, list views and action slots use the existing proposal states", async
   await expect(
     menu.getByRole("button", { name: /Reassign|Duplicate|^Archive$/ }),
   ).toHaveCount(0);
-  await expect(page).toHaveURL(/\/proposals$/);
+  await expect(page).toHaveURL(/\/proposals\?view=all$/);
   await capture(page, "proposals-menu-1440");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "More views", exact: true }).click();
@@ -446,7 +447,7 @@ test("Home, list views and action slots use the existing proposal states", async
   await row(page, f.waiting).getByRole("button", { name: "Archive" }).click();
   await expect(row(page, f.waiting)).toHaveCount(0);
   await expect(tabs.getByRole("tab", { name: "All 8" })).toBeVisible();
-  await expect(proposalCount).toHaveText("8 proposals");
+  await expect(proposalCount).toHaveText("7 proposals");
   await expect(page).toHaveURL(/\/proposals$/);
   expect(f.actions).toEqual(["archive"]);
   await row(page, f.countersign)
@@ -722,7 +723,7 @@ test("Home recent proposals and Proposals share their table and row actions", as
     let recent: string[] = [];
     let columns: string | undefined;
     for (const [path, name] of [
-      ["/proposals", "proposals"],
+      ["/proposals?view=all", "proposals"],
       ["/", "home"],
     ]) {
       await page.goto(path);
@@ -940,6 +941,7 @@ test("Viewed is a counted primary tab that stays reachable at desktop, tablet an
     await page.goto("/proposals");
     const tabs = page.getByRole("tablist", { name: "Proposal views" });
     await expect(tabs.getByRole("tab")).toHaveText([
+      "Active 8",
       "All 9",
       "Drafts 1",
       "Sent 2",

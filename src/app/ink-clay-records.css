@@ -288,7 +288,7 @@
   display: grid;
   grid-template-columns:
     minmax(116px, 136px) minmax(0, 1fr) minmax(96px, 150px)
-    minmax(68px, 100px);
+    minmax(68px, 100px) auto;
   align-items: center;
   min-height: 68px;
   gap: var(--space-4);
@@ -308,7 +308,7 @@
 .home-attention-row[data-kind="signature"] {
   --attention-marker: var(--st-won-strong);
 }
-.home-attention-row[data-kind="billing"] {
+.home-attention-row:is([data-kind="billing"], [data-kind="lost"]) {
   --attention-marker: var(--st-lost-strong);
   --attention-soft: var(--st-lost-soft);
   --attention-ink: var(--st-lost-ink);
@@ -337,6 +337,15 @@
 }
 .home-attention-row > :is(a.btn, .button-wrap) {
   justify-self: end;
+}
+.ink-clay .home-attention-row .btn.home-attention-dismiss {
+  color: var(--ink-muted);
+  border-color: transparent;
+  background: transparent;
+}
+.ink-clay .home-attention-row .btn.home-attention-dismiss:hover {
+  color: var(--ink);
+  border-color: var(--border);
 }
 .ink-clay :is(.home-attention-row, .home-expiring-card) .btn {
   min-height: 36px;
@@ -541,7 +550,8 @@
     padding: var(--space-3) var(--space-4);
   }
   .home-attention-row > .attention-chip {
-    grid-column: 1 / -1;
+    grid-column: 1;
+    grid-row: 1;
   }
   .home-attention-row > .home-attention-amount {
     grid-column: 1;
@@ -549,6 +559,11 @@
   .home-attention-row > :is(a.btn, .button-wrap) {
     grid-column: 2;
     grid-row: 2 / span 2;
+  }
+  .home-attention-row > .home-attention-dismiss {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
   }
   .ink-clay .clients-directory-v4 .list-tools {
     align-items: stretch;

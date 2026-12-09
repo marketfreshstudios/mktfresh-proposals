@@ -6,6 +6,7 @@ import { AI_REVIEW_MESSAGE } from "../lib/quote";
 import { declineSummary } from "../lib/decline-reasons";
 import { NewLink, useReadOnly } from "./workspace-plan";
 import { ToastSurface } from "./toast-surface";
+import { useStaffAccount } from "./staff-account-context";
 import { timelineEvents, emailEventTypes } from "../lib/timeline";
 import { StaffSectionHeading } from "./staff-section-heading";
 import { StaffPerson } from "./staff-person";
@@ -1001,6 +1002,7 @@ export function ReportProposalList({
   );
 }
 const primaryViews = [
+  "Active",
   "All",
   "Drafts",
   "Sent",
@@ -1028,7 +1030,7 @@ const moreViewIcons: Record<(typeof otherViews)[number], LucideIcon> = {
 
 export function ProposalListV4({
   data,
-  initialView = "all",
+  initialView = "active",
   onChanged,
 }: {
   data: Data | null;
@@ -1040,7 +1042,7 @@ export function ProposalListV4({
     [view, setView] = useState(
       listViews.some((name) => viewKey(name) === initialView)
         ? initialView
-        : "all",
+        : "active",
     ),
     [search, setSearch] = useState(""),
     [owner, setOwner] = useState("all"),
@@ -1097,7 +1099,7 @@ export function ProposalListV4({
         Date.parse(a.updated_at ?? a.created_at),
     );
   const firstProposal =
-    data?.total === 0 && view === "all" && !search.trim() && owner === "all";
+    data?.total === 0 && view === "active" && !search.trim() && owner === "all";
   const emptyView = search.trim()
     ? {
         title: `No results for “${search.trim()}”`,
@@ -1122,7 +1124,7 @@ export function ProposalListV4({
     setView(v);
     setMore(false);
     router.replace(
-      "/proposals" + (v === "all" ? "" : "?view=" + encodeURIComponent(v)),
+      "/proposals" + (v === "active" ? "" : "?view=" + encodeURIComponent(v)),
       { scroll: false },
     );
   }
@@ -1326,6 +1328,41 @@ export function ProposalListV4({
     </div>
   );
 }
+/** The client's decline or the staff "mark as lost" event. */
+function lostEvent(p: Proposal) {
+  return p.events.findLast((e) =>
+    p.marked_lost_by ? e.type === "marked_lost" : e.type === "declined",
+  );
+}
+function lostContext(p: Proposal) {
+  const lost = lostEvent(p);
+  if (!lost) return "Lost";
+  if (p.marked_lost_by) {
+    const note = lost.metadata.reason ?? lost.metadata.note;
+    return typeof note === "string" && note.trim()
+      ? `Marked as lost: “${note.trim()}”`
+      : "Marked as lost";
+  }
+  return declineSummary(lost.metadata) || "The client declined";
+}
+/** A dismissed item comes back when its situation changes: the key holds the
+ * moment that put it on the list. */
+function attentionKey(kind: string, p: Proposal) {
+  const client = p.signers.find((s) => s.role === "client");
+  const moment =
+    kind === "review"
+      ? p.created_at
+      : kind === "viewed"
+        ? p.first_viewed_at
+        : kind === "lost"
+          ? lostEvent(p)?.created_at
+          : kind === "billing"
+            ? p.billing_links
+                .map((l) => `${l.provider}-${l.status}-${l.attempts}`)
+                .join(",")
+            : client?.signed_at;
+  return `${kind}:${p.id}:${moment ?? ""}`;
+}
 function HomeIntro({
   title,
   subtitle,
@@ -1374,9 +1411,11 @@ export function HomeV4({
   deploymentNotice: ReactNode;
 }) {
   const money = useMoney();
+  const account = useStaffAccount();
   const [rows, setRows] = useState(data.proposals);
   const [actionError, setActionError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
   const active = rows.filter((p) => inView(p, "all"));
   const timezone = data.settings?.timezone ?? "UTC";
   const now = new Date();
@@ -1390,6 +1429,25 @@ export function HomeV4({
     }).format(now),
   );
   const greeting = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  const dismissed = new Set([
+    ...(account?.account?.dismissed_attention ?? []),
+    ...hidden,
+  ]);
+  async function dismiss(key: string) {
+    const before = account?.account?.dismissed_attention ?? [];
+    setHidden((old) => [...old, key]);
+    try {
+      await account?.save(
+        { dismissed_attention: [...before, key].slice(-400) },
+        { dismissed_attention: before },
+        { message: "Dismissed" },
+      );
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setHidden((old) => old.filter((k) => k !== key));
+    }
+  }
   const attention = [
     {
       kind: "review",
@@ -1427,7 +1485,24 @@ export function HomeV4({
           now.getTime() - Date.parse(p.client_signed_at) >= 7 * 86_400_000,
       ),
     },
-  ];
+    {
+      // Owner 9 Dec: lost proposals show here (not in the Active list) with
+      // the client's reason, for 30 days or until dismissed.
+      kind: "lost",
+      label: "Lost",
+      rows: active.filter((p) => {
+        const lost = lostEvent(p);
+        return (
+          p.status === "declined" &&
+          !!lost &&
+          now.getTime() - Date.parse(lost.created_at) < 30 * 86_400_000
+        );
+      }),
+    },
+  ].map((group) => ({
+    ...group,
+    rows: group.rows.filter((p) => !dismissed.has(attentionKey(group.kind, p))),
+  }));
   const expiry = (p: Proposal) =>
     p.published_state ? p.published_state.valid_until : p.valid_until;
   const expiring = active
@@ -1571,7 +1646,9 @@ export function HomeV4({
                         ? "Review the billing handoff"
                         : kind === "billing_waiting" && client
                           ? `Signed ${shortDate.format(new Date(client.signed_at))} | billing not set up yet`
-                          : "The client is deciding";
+                          : kind === "lost"
+                            ? lostContext(p)
+                            : "The client is deciding";
               const amounts = totals(p.quote);
               const summary = [
                 amounts.one_time_total
@@ -1621,6 +1698,14 @@ export function HomeV4({
                       {kind === "review" ? "Review" : "Open"}
                     </a>
                   )}
+                  <button
+                    type="button"
+                    className="btn ghost home-attention-dismiss"
+                    aria-label={`Dismiss ${label}: ${p.client.company}, ${p.title}`}
+                    onClick={() => void dismiss(attentionKey(kind, p))}
+                  >
+                    Dismiss
+                  </button>
                 </article>
               );
             }),
