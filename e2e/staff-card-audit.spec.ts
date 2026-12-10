@@ -790,6 +790,13 @@ test("staff pages and account states have one title and a sequential heading out
         label,
       )
       .toEqual([]);
+    // Screens load on first open; wait for the last expected section before
+    // reading the outline, so a page that is still filling in isn't judged.
+    const last = expectedCanvas[label]?.at(-1);
+    if (last)
+      await expect(
+        page.locator("h2").filter({ hasText: last }).first(),
+      ).toBeVisible({ timeout: 15_000 });
     const headings = await page.locator("h2").evaluateAll((elements) =>
       elements.flatMap((el) => {
         const css = getComputedStyle(el);
