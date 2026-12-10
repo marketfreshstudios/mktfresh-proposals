@@ -1,4 +1,5 @@
 "use client";
+import { isDivider } from "../lib/divider";
 import {
   ArrowDown,
   ArrowUp,
@@ -676,6 +677,7 @@ export function BlockFrame({
   const frame = useRef<HTMLDivElement>(null);
   const [showAppearance, setShowAppearance] = useState(false);
   const boxStyle = blockBoxStyle(appearance?.value);
+  const divider = isDivider(appearance?.block);
   const dockInsert = layout.phone && !layout.compactPhone && !selectionBar;
   const selection = useBlockSelection();
   const clipboard = useStyleClipboard();
@@ -928,7 +930,20 @@ export function BlockFrame({
                       <GutterInsert layout="bar" onAdd={insert} />
                     ) : undefined
                   }
-                  objectAction={objectAction}
+                  objectAction={
+                    divider && appearance?.onBlockChange ? (
+                      <button
+                        type="button"
+                        className="edit-text-label"
+                        onClick={() => setShowAppearance(true)}
+                      >
+                        Line style
+                      </button>
+                    ) : (
+                      objectAction
+                    )
+                  }
+                  objectName={divider ? "Divider" : undefined}
                   plainText={plainText}
                 />
               )}
@@ -954,7 +969,7 @@ export function BlockFrame({
       </div>
       {appearance && showAppearance && !layout.locked && !selectionBar && (
         <Sheet
-          title="Block style"
+          title={divider ? "Line style" : "Block style"}
           className="block-style-sheet"
           onClose={() => setShowAppearance(false)}
         >

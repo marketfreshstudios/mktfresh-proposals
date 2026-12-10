@@ -66,6 +66,8 @@ export function EditBar(
         tools: ReactNode;
         blockType: Block["type"];
         objectAction?: ReactNode;
+        /** Names a non-text block in the bar, such as "Divider". */
+        objectName?: string;
         insertActions?: ReactNode;
         variant?: "block";
         plainText?: boolean;
@@ -219,9 +221,11 @@ function BlockEditBar({
   tools,
   blockType,
   objectAction,
+  objectName,
   insertActions,
   plainText = false,
 }: {
+  objectName?: string;
   plainText?: boolean;
   id: string;
   frame: RefObject<HTMLDivElement | null>;
@@ -263,7 +267,7 @@ function BlockEditBar({
       window.removeEventListener("resize", update);
     };
   }, [layout.phone]);
-  const text = ["paragraph", "heading"].includes(blockType),
+  const text = !objectName && ["paragraph", "heading"].includes(blockType),
     phoneActions = layout.phone && layout.compactPhone,
     all = actions(tools),
     up = all.find((n) => /move.*up/i.test(label(n))),
@@ -280,8 +284,9 @@ function BlockEditBar({
     ),
     page = usePageBreakAvailable(id),
     prohibited = ["pricing_table", "signature_block"].includes(blockType);
-  const objectLabel =
-    blockType === "pricing_table"
+  const objectLabel = objectName
+    ? objectName
+    : blockType === "pricing_table"
       ? "Pricing table"
       : blockType === "signature_block"
         ? "Signatures"

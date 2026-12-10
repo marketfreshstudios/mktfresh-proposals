@@ -1,4 +1,6 @@
 "use client";
+import { DividerLine } from "./editor/divider-line";
+import { isDivider } from "../lib/divider";
 import { TemplateStylesAction } from "./editor/template-styles-action";
 
 import { PanelHeading } from "./editor/panel-heading";
@@ -2068,6 +2070,7 @@ function QuoteEditorContent({
             onChange: locked
               ? undefined
               : (style) => patchBlock({ ...b, style }),
+            onBlockChange: locked ? undefined : (next) => patchBlock(next),
           }}
           reviewBusy={reviewBusy}
           objectAction={
@@ -2283,6 +2286,8 @@ function QuoteEditorContent({
                 }
               />
             </HeadingTag>
+          ) : isDivider(b) ? (
+            <DividerLine block={b} />
           ) : b.type === "paragraph" ? (
             <FieldEditor
               onTextStyle={style}

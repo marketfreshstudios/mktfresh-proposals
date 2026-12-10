@@ -30,7 +30,7 @@ export function applyPagePlan(root: HTMLElement, plan: PagePlan) {
       if (
         !n.matches('[data-print-kind="columns"]') &&
         !n.textContent?.trim() &&
-        !n.querySelector("img,br,p") &&
+        !n.querySelector("img,br,p,hr.divider-line") &&
         !(n.hasAttribute("data-block-layout") && n.querySelector("hr"))
       )
         n.remove();

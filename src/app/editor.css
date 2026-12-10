@@ -9316,6 +9316,28 @@ dialog.foundation-sheet.block-style-sheet {
 .block-background-controls {
   grid-column: 1 / -1;
 }
+/* Owner 10 Dec: dividers. A thin line gets a taller click target without
+   changing the layout the PDF measures (padding and margin cancel out). */
+.divider-block {
+  display: flow-root;
+  padding-block: 8px;
+  margin-block: -8px;
+  cursor: pointer;
+}
+.divider-style-preview {
+  grid-column: 1 / -1;
+  display: flow-root;
+  padding: 20px 16px;
+  border: 1px solid var(--border, #d9d6cc);
+  border-radius: 8px;
+  background: #fff;
+}
+.divider-style-controls .field:has(input[type="range"]) {
+  grid-column: 1 / -1;
+}
+.divider-style-controls input[type="range"] {
+  width: 100%;
+}
 
 /* R23 tools cards. These rules style editor chrome, outside the document. */
 .staff-foundation.ink-clay
