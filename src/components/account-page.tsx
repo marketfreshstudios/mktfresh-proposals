@@ -23,7 +23,7 @@ import { StaffEmailSettings, StaffSecurityPanel } from "./staff-security-panel";
 import { workspaceSecuritySender } from "../lib/email-identity";
 
 import { businessDetailsUrl, businessState } from "../lib/business-state";
-import { workspaceBusinessName } from "../lib/business-details";
+import { workspaceLegalName } from "../lib/business-details";
 
 type AccountSection = (typeof accountSections)[number][0];
 type Signatory = NonNullable<WorkspaceSettings["company_signatory"]>;
@@ -179,7 +179,7 @@ export function AccountPage({
                 Your business
               </h2>
               <p>
-                {[workspaceBusinessName(settings), businessState(settings)]
+                {[workspaceLegalName(settings), businessState(settings)]
                   .filter(Boolean)
                   .join(" | ")}
               </p>

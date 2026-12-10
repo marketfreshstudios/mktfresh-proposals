@@ -60,7 +60,11 @@ it("blocks sending an ordinary draft until State is set, then snapshots the ente
   f.settings.business_name = "Example Studio LLC";
   await f.repo.put("workspace_settings", f.settings);
   const sent = await f.service.send(f.draft.id, staff);
+  // Owner 10 Dec: the everyday name drops "LLC"; the legal name is kept too.
   expect(sent.versions[0].variables_resolved["workspace.name"]).toBe(
+    "Example Studio",
+  );
+  expect(sent.versions[0].variables_resolved["company.legal_name"]).toBe(
     "Example Studio LLC",
   );
   expect(sent.versions[0].variables_resolved["business.state"]).toBe(

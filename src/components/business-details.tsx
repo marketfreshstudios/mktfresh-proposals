@@ -7,7 +7,10 @@ import {
   businessStateError,
   businessStates,
 } from "../lib/business-state";
-import { workspaceBusinessAddress } from "../lib/business-details";
+import {
+  workspaceBusinessAddress,
+  workspaceBusinessName,
+} from "../lib/business-details";
 import { normalizedPhone } from "../lib/client-contact";
 import type { WorkspaceSettings } from "../lib/workspace";
 
@@ -60,9 +63,29 @@ export function BusinessDetails({
           Business identity
         </h3>
         <div className="workspace-control-grid">
-          <Field label="Legal business name">
+          <Field
+            label="Business name"
+            hint="What clients see on proposals, emails and PDFs."
+          >
             <input
               autoComplete="organization"
+              maxLength={200}
+              readOnly={!editable}
+              placeholder={workspaceBusinessName({
+                ...settings,
+                business_display_name: "",
+              })}
+              value={settings.business_display_name ?? ""}
+              onChange={(event) =>
+                change({ business_display_name: event.target.value })
+              }
+            />
+          </Field>
+          <Field
+            label="Legal business name"
+            hint="Used on signatures, contracts and the completion certificate."
+          >
+            <input
               maxLength={200}
               readOnly={!editable}
               value={settings.business_name ?? settings.company_name}

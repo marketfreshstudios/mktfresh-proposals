@@ -61,6 +61,8 @@ export function printContent(input: {
   logoIcon?: string;
   accent?: string;
   workspace?: string;
+  /** Owner 10 Dec: signatures use the legal business name. */
+  legalName?: string;
   signatory?: { name: string; title: string } | null;
   currentLayout?: boolean;
   styles?: ResolvedStyles;
@@ -135,7 +137,10 @@ export function printContent(input: {
                       : (input.variables["client.full_name"] ?? "Client"),
                   company:
                     b.role === "company"
-                      ? input.workspace || ""
+                      ? input.legalName ||
+                        input.variables["company.legal_name"] ||
+                        input.workspace ||
+                        ""
                       : input.company,
                   title:
                     b.role === "company"

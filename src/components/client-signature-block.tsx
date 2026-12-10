@@ -27,7 +27,7 @@ export function ClientSignatureBlock({
           company:
             role === "client"
               ? p.variables["client.company"] || ""
-              : signer?.company || p.company.name,
+              : signer?.company || p.company.legal_name || p.company.name,
           title:
             signer?.title ||
             (role === "client" ? p.recipient.title : p.company.signatory_title),

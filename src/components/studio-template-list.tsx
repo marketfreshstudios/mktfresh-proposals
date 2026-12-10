@@ -1,7 +1,10 @@
 "use client";
 import { CountChip } from "./count-chip";
 import { useReadOnly } from "./workspace-plan";
-import { workspaceBusinessName } from "../lib/business-details";
+import {
+  workspaceBusinessName,
+  workspaceLegalName,
+} from "../lib/business-details";
 import { StaffSectionHeading } from "./staff-section-heading";
 import {
   StaffTable,
@@ -67,6 +70,7 @@ function TemplateThumbnail({
     "client.company": "Client",
     "workspace.name": workspaceBusinessName(settings) || "Workspace",
     "company.name": workspaceBusinessName(settings) || "Workspace",
+    "company.legal_name": workspaceLegalName(settings) || "Workspace",
   };
   const previewTitle = resolvedEditorText(title, {
     ...samples,

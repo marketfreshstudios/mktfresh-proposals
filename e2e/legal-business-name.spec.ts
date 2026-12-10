@@ -34,7 +34,29 @@ test("the company signature shows the legal business name", async ({
   const block = page.locator(`[data-block-id="block-${companyId}"]`);
   await block.scrollIntoViewIfNeeded();
   await expect(block).toContainText("Example Studio Holdings LLC");
+  // Owner 10 Dec: outside legal areas clients see the name without "LLC".
+  await expect(page.locator(".document-end")).toContainText(
+    "From Example Studio",
+  );
+  await expect(page.locator(".document-end")).not.toContainText("LLC");
   await page.screenshot({
     path: test.info().outputPath("company-signature-1440.png"),
   });
+});
+
+test("Business details has a Business name and a Legal business name", async ({
+  page,
+}) => {
+  await editorFixture(page, false, {});
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/studio/workspace");
+  const name = page.getByRole("textbox", {
+    name: "Business name",
+    exact: true,
+  });
+  const legal = page.getByRole("textbox", { name: "Legal business name" });
+  await expect(name).toBeVisible();
+  await expect(legal).toBeVisible();
+  await legal.fill("Northwind Creative LLC");
+  await expect(name).toHaveAttribute("placeholder", "Northwind Creative");
 });

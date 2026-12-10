@@ -30,6 +30,8 @@ export const WorkspaceSettingsSchema = z.object({
   show_powered_by: z.boolean().default(true),
   business_state: BusinessStateSchema.optional(),
   business_name: z.string().trim().max(200).optional(),
+  /** Owner 10 Dec: the everyday name, without "LLC"; legal areas use business_name. */
+  business_display_name: z.string().trim().max(200).optional(),
   business_address: z
     .object({
       street: z.string().trim().max(2000),
