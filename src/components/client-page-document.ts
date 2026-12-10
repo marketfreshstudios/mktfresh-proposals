@@ -71,6 +71,7 @@ export function clientDocumentHtml(
     logoIcon,
     accent: p.company.accent_colour,
     workspace: p.company.name,
+    legalName: p.company.legal_name,
     signatory: {
       name: p.company.signatory_name ?? "",
       title: p.company.signatory_title ?? "",

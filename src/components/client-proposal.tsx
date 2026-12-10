@@ -1277,7 +1277,7 @@ function NewClientFlow({
                       p.variables["company.owner"] ||
                       p.company.name,
                     title: p.company.signatory_title,
-                    company: p.company.name,
+                    company: p.company.legal_name || p.company.name,
                   }}
                   preview={preview}
                   consentText={p.consent_text}

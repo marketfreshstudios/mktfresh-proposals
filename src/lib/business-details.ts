@@ -1,8 +1,22 @@
 import { businessState } from "./business-state";
 import type { WorkspaceSettings } from "./workspace";
 
-export function workspaceBusinessName(settings?: WorkspaceSettings | null) {
+/** The legal name, with "LLC" or similar. Owner 10 Dec: only legal areas
+ * use it (signatures, signing on behalf, completion certificate). */
+export function workspaceLegalName(settings?: WorkspaceSettings | null) {
   return settings?.business_name?.trim() || settings?.company_name || "";
+}
+
+const legalSuffix =
+  /,?\s+(?:L\.?L\.?C\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Ltd\.?|Limited|L\.?L\.?P\.?|P\.?L\.?L\.?C\.?|P\.?C\.?)$/i;
+
+/** The everyday business name clients see outside legal areas. Empty means
+ * the legal name without its "LLC"-style ending. */
+export function workspaceBusinessName(settings?: WorkspaceSettings | null) {
+  const own = settings?.business_display_name?.trim();
+  if (own) return own;
+  const legal = workspaceLegalName(settings);
+  return legal.replace(legalSuffix, "").trim() || legal;
 }
 
 export function workspaceBusinessAddress(settings: WorkspaceSettings) {
@@ -38,6 +52,7 @@ export function formattedBusinessAddress(settings: WorkspaceSettings) {
 export function businessDetailsSnapshot(settings: WorkspaceSettings) {
   const {
     business_name,
+    business_display_name,
     business_address,
     business_website,
     business_state,
@@ -47,6 +62,7 @@ export function businessDetailsSnapshot(settings: WorkspaceSettings) {
   } = settings;
   return {
     business_name,
+    business_display_name,
     business_address,
     business_website,
     business_state,

@@ -166,7 +166,10 @@ import { Sheet, Skeleton } from "./foundation";
 import { useMoney } from "./money-context";
 import { CreateClientModal } from "./client-picker";
 import { TableRowAction } from "./table-row-action";
-import { workspaceBusinessName } from "../lib/business-details";
+import {
+  workspaceBusinessName,
+  workspaceLegalName,
+} from "../lib/business-details";
 // The email preview pulls in the rich-text editor, so it loads when a
 // timeline email is first opened.
 const EmailTimelineBody = dynamic(
@@ -2225,7 +2228,7 @@ export function CountersignSheet({
     delegated = data.user.actor.slice(6) !== s?.user_id,
     authorization = onBehalfText(
       s?.name ?? "",
-      workspaceBusinessName(data.settings),
+      workspaceLegalName(data.settings),
     );
   const companyMark =
     s?.name || s?.image ? (
@@ -2409,7 +2412,7 @@ export function CountersignSheet({
                         )
                       ) : (
                         <>
-                          {workspaceBusinessName(data.settings)} |{" "}
+                          {workspaceLegalName(data.settings)} |{" "}
                           {readableDate(new Date().toISOString())}
                         </>
                       )}

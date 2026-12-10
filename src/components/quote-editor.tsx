@@ -143,7 +143,10 @@ import { readableDate } from "../lib/validity";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 import { Reorder, Sortable } from "./sortable";
-import { workspaceBusinessName } from "../lib/business-details";
+import {
+  workspaceBusinessName,
+  workspaceLegalName,
+} from "../lib/business-details";
 export { Reorder, Sortable } from "./sortable";
 import { SectionsNav } from "./editor/sections-nav";
 import { pageMetrics } from "../lib/proposal-styles";
@@ -2669,8 +2672,8 @@ function QuoteEditorContent({
                     company:
                       signer?.company ||
                       (b.role === "company"
-                        ? workspaceBusinessName(p.workspace_settings) ||
-                          workspaceBusinessName(settings)
+                        ? workspaceLegalName(p.workspace_settings) ||
+                          workspaceLegalName(settings)
                         : p.client.company),
                     title:
                       signer?.title ||

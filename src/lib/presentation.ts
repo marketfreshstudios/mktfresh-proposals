@@ -13,7 +13,7 @@ import { columnGridStyle, columnRejection, columnsSchema } from "./columns";
 import { documentSpacing } from "./document-spacing";
 import { resolveStyles, type ResolvedStyles } from "./proposal-styles";
 import { businessState } from "./business-state";
-import { workspaceBusinessName } from "./business-details";
+import { workspaceBusinessName, workspaceLegalName } from "./business-details";
 import { hasInlineFontSize, inlineSizeHtml } from "./inline-font-size";
 import { formattedAddress } from "./client-contact";
 import { readableDate } from "./validity";
@@ -84,6 +84,7 @@ export function variables(p: Proposal, quote = p.quote) {
       timeZone: p.workspace_settings?.timezone ?? "UTC",
     }).format(new Date(p.sent_at ?? p.created_at)),
     "company.name": workspaceBusinessName(p.workspace_settings),
+    "company.legal_name": workspaceLegalName(p.workspace_settings),
     "company.owner": p.workspace_settings?.owner ?? "",
     "company.email": p.workspace_settings?.email ?? "",
     "company.phone": p.workspace_settings?.phone ?? "",

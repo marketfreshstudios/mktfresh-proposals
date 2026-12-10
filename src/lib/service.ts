@@ -115,7 +115,7 @@ import {
   versionHash,
 } from "./content";
 import { mutate, type Repository } from "./repository";
-import { workspaceBusinessName } from "./business-details";
+import { workspaceBusinessName, workspaceLegalName } from "./business-details";
 export const system: Actor = { actor: "system", ip: "", user_agent: "" };
 export function event(
   p: Proposal,
@@ -1654,6 +1654,7 @@ export function publicResult(
     company: p.workspace_settings
       ? {
           name: workspaceBusinessName(p.workspace_settings),
+          legal_name: workspaceLegalName(p.workspace_settings),
           signatory_name: p.workspace_settings.company_signatory?.name,
           signatory_title: p.workspace_settings.company_signatory?.title,
           logo: p.workspace_settings.logo,
@@ -1666,6 +1667,10 @@ export function publicResult(
         }
       : {
           name: v.variables_resolved["company.name"] ?? "",
+          legal_name:
+            v.variables_resolved["company.legal_name"] ??
+            v.variables_resolved["company.name"] ??
+            "",
           logo: null,
           logo_icon: null,
           accent_colour: "#365C4A",
