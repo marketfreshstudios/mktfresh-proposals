@@ -263,7 +263,12 @@ export type RichText = {
   text?: string;
   content?: RichText[];
   marks?: { type: string; attrs?: Record<string, unknown> }[];
-  attrs?: { path?: string; src?: string; alt?: string; height?: number };
+  attrs?: {
+    path?: string;
+    src?: string;
+    alt?: string;
+    height?: number;
+  } & import("./divider").DividerStyle;
 };
 export type Template = {
   sample?: boolean;

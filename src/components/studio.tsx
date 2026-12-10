@@ -1,4 +1,6 @@
 "use client";
+import { DividerLine } from "./editor/divider-line";
+import { isDivider } from "../lib/divider";
 import { useReadOnly } from "./workspace-plan";
 import { BillingCategoryForm } from "./billing-category-form";
 import { PanelCard } from "./editor/tools-panel";
@@ -2511,6 +2513,12 @@ function TemplatesStudioContent({
                                       v.id === b.id ? { ...v, style } : v,
                                     ),
                                   ),
+                                onBlockChange: (next) =>
+                                  patch(
+                                    currentContent.current.map((v) =>
+                                      v.id === b.id ? next : v,
+                                    ),
+                                  ),
                               }}
                               plainText={b.type === "contract"}
                               objectAction={
@@ -2718,7 +2726,9 @@ function TemplatesStudioContent({
                                         )
                                 }
                               >
-                                {b.type === "paragraph" ? (
+                                {isDivider(b) ? (
+                                  <DividerLine block={b} />
+                                ) : b.type === "paragraph" ? (
                                   <FieldEditor
                                     map={map}
                                     showNames={false}

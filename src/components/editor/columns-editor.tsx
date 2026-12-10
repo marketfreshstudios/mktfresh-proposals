@@ -1,4 +1,6 @@
 "use client";
+import { DividerLine } from "./divider-line";
+import { isDivider } from "../../lib/divider";
 
 import {
   useEffect,
@@ -200,6 +202,7 @@ export function ColumnsEditor({
                         onChange: onChange
                           ? (style) => replace({ ...child, style })
                           : undefined,
+                        onBlockChange: onChange ? replace : undefined,
                       }}
                       insert={
                         onChange
@@ -261,6 +264,8 @@ export function ColumnsEditor({
                           }
                           onDelete={onChange ? remove : undefined}
                         />
+                      ) : isDivider(child) ? (
+                        <DividerLine block={child} />
                       ) : child.type === "variable" ? (
                         <HeadingTokens
                           text={`{{${child.path ?? ""}}}`}

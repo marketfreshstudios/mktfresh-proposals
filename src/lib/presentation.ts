@@ -9,6 +9,7 @@ import {
   oiotCareVariables,
 } from "./oiot";
 import { blockBoxCss, columnBoxStyle, cssDeclarations } from "./block-style";
+import { dividerCss } from "./divider";
 import { columnGridStyle, columnRejection, columnsSchema } from "./columns";
 import { documentSpacing } from "./document-spacing";
 import { resolveStyles, type ResolvedStyles } from "./proposal-styles";
@@ -218,7 +219,8 @@ function rich(node: RichText, map: Record<string, string>, depth = 0): string {
   };
   const tag = tags[node.type];
   check(tag, "Unsupported rich text node");
-  if (tag === "hr") return "<hr>";
+  if (tag === "hr")
+    return `<hr class="divider-line" style="${escape(cssDeclarations(dividerCss(node.attrs)))}">`;
   const body = (node.content ?? [])
     .map((n) => rich(n, map, depth + 1))
     .join("");
