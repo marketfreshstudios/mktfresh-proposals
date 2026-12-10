@@ -526,6 +526,13 @@ export function FieldEditor({
     const receive = (e: Event) => {
       if (editor.isDestroyed) return;
       const spaces = (e as CustomEvent).detail;
+      // Same gaps: no transaction, so the list item at the break is not
+      // rebuilt under the person's selection.
+      if (
+        JSON.stringify(pageSpacerKey.getState(editor.state) ?? []) ===
+        JSON.stringify(spaces)
+      )
+        return;
       editor.view.dispatch(
         editor.state.tr
           .setMeta(pageSpacerKey, spaces)

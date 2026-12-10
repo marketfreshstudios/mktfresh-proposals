@@ -144,8 +144,12 @@ export function SourceParagraph({
   // before that commit when undo remounts the clause, without waiting for paint.
   useLayoutEffect(() => {
     const el = root.current!;
-    const receive = (e: Event) =>
-      setSpacers((e as CustomEvent<SourceSpacer[]>).detail);
+    const receive = (e: Event) => {
+      const next = (e as CustomEvent<SourceSpacer[]>).detail;
+      setSpacers((old) =>
+        JSON.stringify(old) === JSON.stringify(next) ? old : next,
+      );
+    };
     el.addEventListener("editor-source-spacers", receive);
     return () => el.removeEventListener("editor-source-spacers", receive);
   }, []);

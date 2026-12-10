@@ -479,38 +479,50 @@ export function paginateBrowser(
     }
     if (decorate) {
       copyQuoteTableBreaks(clone, root, live);
-      root
-        .querySelectorAll<HTMLElement>("[data-layout-space]")
-        .forEach((el) => {
-          el.style.removeProperty("margin-top");
-          delete el.dataset.layoutSpace;
-        });
-      root
-        .querySelectorAll<HTMLElement>(".field-editor,[data-source-text]")
-        .forEach((el) =>
-          el.dispatchEvent(
-            new CustomEvent("editor-source-spacers", { detail: [] }),
-          ),
-        );
+      // Only touch what changed. Clearing every gap and adding it back made
+      // ProseMirror rebuild the list item at a page break on every pass,
+      // which wiped out the person's text selection (owner, 10 Dec).
+      const margins = new Map<HTMLElement, string>();
       clone
         .querySelectorAll<HTMLElement>("[data-layout-space]")
         .forEach((el) => {
           const target = live.get(el);
-          if (target) {
-            target.dataset.layoutSpace = "true";
-            target.style.setProperty(
-              "margin-top",
-              el.style.marginTop,
-              "important",
-            );
-          }
+          if (target) margins.set(target, el.style.marginTop);
         });
-      for (const [host, spaces] of spacers)
-        live
-          .get(host)
-          ?.dispatchEvent(
+      // Inside a text editor the gap is the editor's own decoration (sent
+      // below). Writing it into that DOM too made the editor redraw the item.
+      const inEditor = (el: HTMLElement) => !!el.closest(".ProseMirror");
+      root
+        .querySelectorAll<HTMLElement>("[data-layout-space]")
+        .forEach((el) => {
+          if (margins.has(el) || inEditor(el)) return;
+          el.style.removeProperty("margin-top");
+          delete el.dataset.layoutSpace;
+        });
+      for (const [target, margin] of margins) {
+        if (inEditor(target)) continue;
+        if (
+          target.dataset.layoutSpace === "true" &&
+          target.style.marginTop === margin
+        )
+          continue;
+        target.dataset.layoutSpace = "true";
+        target.style.setProperty("margin-top", margin, "important");
+      }
+      const wanted = new Map<HTMLElement, SourceSpacer[]>();
+      for (const [host, spaces] of spacers) {
+        const target = live.get(host);
+        if (target) wanted.set(target, spaces);
+      }
+      root
+        .querySelectorAll<HTMLElement>(".field-editor,[data-source-text]")
+        .forEach((el) => {
+          // Receivers ignore a list equal to the one they already show.
+          const spaces = wanted.get(el) ?? [];
+          el.dispatchEvent(
             new CustomEvent("editor-source-spacers", { detail: spaces }),
           );
+        });
       root.style.setProperty("--page-sheets-height", `${page * stride - 24}px`);
     }
     return {

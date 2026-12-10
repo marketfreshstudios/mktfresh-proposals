@@ -279,17 +279,30 @@ export function projectPageSheets(
     finish(endOfContent());
     copyQuoteTableBreaks(clone, root, live);
     // There is no trailing gap. These decorations are excluded from source measurement.
+    // Only touch gaps that changed, and leave gaps inside a text editor to
+    // its own decoration (sent below). Clearing and re-adding them made the
+    // editor redraw the list item at a break on every pass, which wiped out
+    // the person's text selection (owner, 10 Dec).
+    const inEditor = (el: HTMLElement) => !!el.closest(".ProseMirror");
+    const margins = new Map<HTMLElement, string>();
+    clone.querySelectorAll<HTMLElement>("[data-layout-space]").forEach((el) => {
+      const target = live.get(el);
+      if (target && !inEditor(target)) margins.set(target, el.style.marginTop);
+    });
     root.querySelectorAll<HTMLElement>("[data-layout-space]").forEach((el) => {
+      if (margins.has(el) || inEditor(el)) return;
       el.style.removeProperty("margin-top");
       delete el.dataset.layoutSpace;
     });
-    clone.querySelectorAll<HTMLElement>("[data-layout-space]").forEach((el) => {
-      const target = live.get(el);
-      if (target) {
-        target.dataset.layoutSpace = "true";
-        target.style.setProperty("margin-top", el.style.marginTop, "important");
-      }
-    });
+    for (const [target, margin] of margins) {
+      if (
+        target.dataset.layoutSpace === "true" &&
+        target.style.marginTop === margin
+      )
+        continue;
+      target.dataset.layoutSpace = "true";
+      target.style.setProperty("margin-top", margin, "important");
+    }
     for (const host of clone.querySelectorAll<HTMLElement>(
       ".field-editor,[data-source-text]",
     ))
