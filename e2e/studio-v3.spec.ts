@@ -1232,7 +1232,7 @@ test("Workspace: Writing style starts from Yeswell's rules and saves edits", asy
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(style).toHaveValue(/^Write like a person at this business/);
   await expect(page.getByText("Yeswell's starting rules.")).toBeVisible();
-  await expect(page.getByText("Changes save automatically")).toHaveCount(0);
+  await expect(page.getByText("Saves automatically")).toHaveCount(0);
   await expect(save).toBeDisabled();
   await style.fill("Short sentences. No exclamation marks.");
   await expect(page.getByText("Unsaved changes")).toBeVisible();
