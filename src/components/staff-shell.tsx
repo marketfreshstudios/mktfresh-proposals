@@ -249,10 +249,17 @@ export function StaffShell({
                       {studioLinks}
                     </nav>
                     {path[1] && (
-                      <a className="studio-back" href="/studio">
-                        <chromeIcons.back size={16} aria-hidden="true" />
-                        Studio
-                      </a>
+                      <div className="studio-back-row">
+                        <a className="studio-back" href="/studio">
+                          <chromeIcons.back size={16} aria-hidden="true" />
+                          Studio
+                        </a>
+                        {/* A Studio page can show a short status here. */}
+                        <div
+                          className="studio-back-status"
+                          id="studio-back-status"
+                        />
+                      </div>
                     )}
                   </>
                 )}

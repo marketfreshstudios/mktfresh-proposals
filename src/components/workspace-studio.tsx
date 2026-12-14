@@ -3,6 +3,8 @@ import { Switch, Select, PasswordInput } from "./form-controls";
 import { QuickBooksPicker } from "./quickbooks-fields";
 import { useReloadGuard } from "./reload-safety";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Check } from "lucide-react";
 import type { Data } from "./staff-app";
 import type { WorkspaceSettings } from "../lib/workspace";
 import { ColorPicker } from "./color-picker";
@@ -80,6 +82,11 @@ function WorkspaceFrame({
 }) {
   const label = workspaceSections.find(([key]) => key === section)?.[1];
   const tabs = useRef<HTMLElement>(null);
+  const [phoneSlot, setPhoneSlot] = useState<HTMLElement | null>(null);
+  useEffect(
+    () => setPhoneSlot(document.getElementById("studio-back-status")),
+    [],
+  );
   // On narrow screens the tabs scroll sideways: keep the current one in view.
   // Only the tab row scrolls, never the page (a link may have just scrolled
   // the page to a field).
@@ -95,7 +102,22 @@ function WorkspaceFrame({
   return (
     <div className="studio-workspace-v3">
       {section !== "writing-style" && (
-        <div className="workspace-auto-label">Changes save automatically</div>
+        <>
+          <div className="workspace-auto-label">
+            <Check size={14} aria-hidden="true" />
+            Saves automatically
+          </div>
+          {/* Owner 14 Dec: on phones the note sits in the top row, across
+              from the Studio link, instead of floating above the tabs. */}
+          {phoneSlot &&
+            createPortal(
+              <span className="workspace-auto-tag">
+                <Check size={14} aria-hidden="true" />
+                Saves automatically
+              </span>,
+              phoneSlot,
+            )}
+        </>
       )}
       <nav
         ref={tabs}
