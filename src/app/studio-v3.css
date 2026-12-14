@@ -221,7 +221,9 @@
     display: none;
   }
   .studio-back {
-    display: block;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     margin: 16px 16px 0;
     min-height: 44px;
     line-height: 44px;
@@ -832,24 +834,46 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
+  /* Owner 14 Dec: one row of underline tabs that scrolls sideways, like
+     the Clients views, instead of wrapping chips. */
   .workspace-section-list {
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px var(--border);
+  }
+  .workspace-section-list::-webkit-scrollbar {
+    display: none;
   }
   .workspace-section-list button {
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 8px 12px;
+    position: relative;
+    flex: none;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 0;
+    padding: 0 var(--space-3, 12px);
     min-height: 44px;
-    font-size: 12px;
+    font: 400 14px/20px var(--font-ui);
   }
   .workspace-section-list button[aria-current="page"] {
-    --control-active-background: var(--accent);
-    background: var(--accent);
-    --control-active-color: var(--on-accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
+    --control-active-background: none;
+    background: none;
+    --control-active-color: var(--ink-title, var(--ink));
+    color: var(--ink-title, var(--ink));
+    font-weight: 400;
+  }
+  .workspace-section-list button[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: currentColor;
+    pointer-events: none;
   }
   .workspace-auto-label {
     position: static;

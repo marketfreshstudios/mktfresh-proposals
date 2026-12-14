@@ -79,12 +79,29 @@ function WorkspaceFrame({
   children: ReactNode;
 }) {
   const label = workspaceSections.find(([key]) => key === section)?.[1];
+  const tabs = useRef<HTMLElement>(null);
+  // On narrow screens the tabs scroll sideways: keep the current one in view.
+  // Only the tab row scrolls, never the page (a link may have just scrolled
+  // the page to a field).
+  useEffect(() => {
+    const nav = tabs.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
+    const start = current.offsetLeft - nav.offsetLeft;
+    if (start < nav.scrollLeft) nav.scrollLeft = Math.max(0, start - 16);
+    else if (start + current.offsetWidth > nav.scrollLeft + nav.clientWidth)
+      nav.scrollLeft = start + current.offsetWidth - nav.clientWidth + 16;
+  }, [section]);
   return (
     <div className="studio-workspace-v3">
       {section !== "writing-style" && (
         <div className="workspace-auto-label">Changes save automatically</div>
       )}
-      <nav aria-label="Workspace sections" className="workspace-section-list">
+      <nav
+        ref={tabs}
+        aria-label="Workspace sections"
+        className="workspace-section-list"
+      >
         {workspaceSections.map(([key, name]) => (
           <button
             key={key}

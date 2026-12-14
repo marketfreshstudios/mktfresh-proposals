@@ -66,7 +66,8 @@ test("shared controls across Workspace and quote panels", async ({ page }) => {
   expect(selectMetrics).toEqual(inputMetrics);
   await shot(page, "workspace-fields-1440");
   await page.setViewportSize({ width: 1024, height: 1000 });
-  await expect(activeSection).toHaveCSS("border-radius", "10px");
+  // Owner 14 Dec: below 1100px the sections are scrolling underline tabs.
+  await expect(activeSection).toHaveCSS("border-radius", "0px");
   await expect(
     page
       .getByRole("navigation", { name: "Studio areas", exact: true })
@@ -251,9 +252,10 @@ for (const width of [1440, 375])
       await page.goto(`/studio/workspace?view=${view}`);
       await expect(page.locator(".workspace-section-card")).toBeVisible();
       if (width === 375) {
+        // Owner 14 Dec: on phones the sections are underline tabs.
         await expect(
           page.locator('.workspace-section-list button[aria-current="page"]'),
-        ).toHaveCSS("border-radius", "10px");
+        ).toHaveCSS("border-radius", "0px");
         await expect(page.locator(".bottom-tabs a.active")).toHaveCSS(
           "border-radius",
           "10px",

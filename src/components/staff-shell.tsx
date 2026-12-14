@@ -250,6 +250,7 @@ export function StaffShell({
                     </nav>
                     {path[1] && (
                       <a className="studio-back" href="/studio">
+                        <chromeIcons.back size={16} aria-hidden="true" />
                         Studio
                       </a>
                     )}
