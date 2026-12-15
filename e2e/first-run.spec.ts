@@ -141,10 +141,10 @@ for (const width of [1440, 375]) {
           }),
         ).toBeVisible();
       }
-      // Owner 15 Dec: Needs your attention leads, then the pipeline, then setup.
+      // Owner 15 Dec: the pipeline leads, then Needs your attention, then setup.
       await expect(
         page.locator(
-          ".home-overview:has(> .home-attention) + .home-setup-card",
+          ".home-overview:has(> .home-pipeline + .home-attention) + .home-setup-card",
         ),
       ).toBeVisible();
       await expect(

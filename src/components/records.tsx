@@ -1646,6 +1646,12 @@ export function HomeV4({
         </Banner>
       )}
       <div className="home-overview">
+        <HomePipeline
+          proposals={rows}
+          timezone={timezone}
+          currency={data.settings?.currency}
+          savedRange={data.account?.home_pipeline_range}
+        />
         <section className="home-attention" aria-labelledby="attention-title">
           <StaffSectionHeading
             id="attention-title"
@@ -1661,40 +1667,42 @@ export function HomeV4({
           >
             Needs your attention
           </StaffSectionHeading>
-          <div
-            className="home-attention-tabs"
-            role="tablist"
-            aria-label="Needs your attention"
-            data-tab-style="underline"
-          >
-            {attentionTabs.map(({ key, label, items }) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`attention-tab-${key}`}
-                aria-controls="attention-panel"
-                aria-selected={tab === key}
-                tabIndex={tab === key ? 0 : -1}
-                onClick={() => setTab(key)}
-                onKeyDown={(e) => {
-                  const order = attentionTabs.map((t) => t.key);
-                  const at = order.indexOf(key);
-                  const next =
-                    e.key === "ArrowRight"
-                      ? order[(at + 1) % order.length]
-                      : e.key === "ArrowLeft"
-                        ? order[(at - 1 + order.length) % order.length]
-                        : null;
-                  if (!next) return;
-                  e.preventDefault();
-                  setTab(next);
-                  document.getElementById(`attention-tab-${next}`)?.focus();
-                }}
-              >
-                {label} <span className="count-chip">{items.length}</span>
-              </button>
-            ))}
+          <div className="directory-views home-attention-views">
+            <div
+              className="proposal-views home-attention-tabs"
+              role="tablist"
+              aria-label="Needs your attention"
+              data-tab-style="underline"
+            >
+              {attentionTabs.map(({ key, label, items }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  id={`attention-tab-${key}`}
+                  aria-controls="attention-panel"
+                  aria-selected={tab === key}
+                  tabIndex={tab === key ? 0 : -1}
+                  onClick={() => setTab(key)}
+                  onKeyDown={(e) => {
+                    const order = attentionTabs.map((t) => t.key);
+                    const at = order.indexOf(key);
+                    const next =
+                      e.key === "ArrowRight"
+                        ? order[(at + 1) % order.length]
+                        : e.key === "ArrowLeft"
+                          ? order[(at - 1 + order.length) % order.length]
+                          : null;
+                    if (!next) return;
+                    e.preventDefault();
+                    setTab(next);
+                    document.getElementById(`attention-tab-${next}`)?.focus();
+                  }}
+                >
+                  {label} <small>{items.length}</small>
+                </button>
+              ))}
+            </div>
           </div>
           <div
             className="home-attention-list"
@@ -1838,12 +1846,6 @@ export function HomeV4({
             })}
           </div>
         </section>
-        <HomePipeline
-          proposals={rows}
-          timezone={timezone}
-          currency={data.settings?.currency}
-          savedRange={data.account?.home_pipeline_range}
-        />
       </div>
       <HomeSetup data={data} onChanged={onSetupChanged} />
       <section aria-labelledby="home-recent-title">
