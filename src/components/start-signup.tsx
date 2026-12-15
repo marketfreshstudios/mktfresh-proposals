@@ -170,7 +170,6 @@ export function StartSignup({
                 first_name: f.get("first_name"),
                 last_name: f.get("last_name"),
                 email: f.get("email"),
-                password: f.get("password"),
               }),
             );
           } catch (e) {
@@ -269,15 +268,6 @@ export function StartSignup({
         <Field label="Work email">
           <input type="email" name="email" required autoComplete="email" />
         </Field>
-        <Field label="Password" hint="At least 8 characters.">
-          <PasswordInput
-            name="password"
-            required
-            minLength={8}
-            maxLength={200}
-            autoComplete="new-password"
-          />
-        </Field>
         <Button
           type="submit"
           variant="primary"
@@ -300,48 +290,97 @@ export function StartSignup({
 }
 
 export function ConfirmSignup() {
-  const [state, setState] = useState<"working" | "expired" | "missing">(
-    "working",
-  );
+  const [state, setState] = useState<
+    "loading" | "password" | "expired" | "missing"
+  >("loading");
+  const [token, setToken] = useState("");
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const read = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const token = new URLSearchParams(location.hash.slice(1)).get("token_hash");
-    history.replaceState(null, "", location.pathname);
-    if (!token) {
-      setState("missing");
-      return;
+    // Read the link once (effects can run twice); the hash is then cleared so
+    // it never stays in history.
+    if (read.current === undefined) {
+      read.current = new URLSearchParams(location.hash.slice(1)).get(
+        "token_hash",
+      );
+      history.replaceState(null, "", location.pathname);
     }
-    post("/api/signup/confirm", { token_hash: token })
-      .then((result: { origin: string }) => {
-        forgetShellIdentity();
-        location.href =
-          new URL(result.origin).host === location.host ? "/" : result.origin;
-      })
-      .catch((e) => {
-        setMessage((e as Error).message);
-        setState("expired");
-      });
+    setToken(read.current ?? "");
+    setState(read.current ? "password" : "missing");
   }, []);
+  if (state === "loading")
+    return <StaffAuthFrame workspace="Yeswell">{null}</StaffAuthFrame>;
+  if (state === "password")
+    return (
+      <StaffAuthFrame workspace="Yeswell">
+        <h1>Choose a password</h1>
+        <p>Your email is confirmed once you set a password.</p>
+        {error && (
+          <Banner tone="danger" title="Couldn't finish setup">
+            {error}
+          </Banner>
+        )}
+        <form
+          className="form"
+          method="post"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            setBusy(true);
+            setError("");
+            try {
+              const result: { origin: string } = await post(
+                "/api/signup/confirm",
+                { token_hash: token, password: f.get("password") },
+              );
+              forgetShellIdentity();
+              location.href =
+                new URL(result.origin).host === location.host
+                  ? "/"
+                  : result.origin;
+            } catch (e) {
+              if ((e as ApiError).status === 410) {
+                setMessage((e as Error).message);
+                setState("expired");
+              } else setError((e as Error).message);
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label="Password" hint="At least 8 characters.">
+            <PasswordInput
+              name="password"
+              required
+              minLength={8}
+              maxLength={200}
+              autoComplete="new-password"
+              autoFocus
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="primary"
+            className="action"
+            busy={busy}
+          >
+            Finish setup
+          </Button>
+        </form>
+      </StaffAuthFrame>
+    );
   return (
     <StaffAuthFrame workspace="Yeswell">
-      {state === "working" ? (
-        <>
-          <h1>Setting up your workspace</h1>
-          <p>One moment.</p>
-        </>
-      ) : (
-        <>
-          <h1>Link expired</h1>
-          <p>
-            {state === "missing"
-              ? "This link is incomplete. Open the link from your email again."
-              : message}
-          </p>
-          <a className="btn" href="/start">
-            Start over
-          </a>
-        </>
-      )}
+      <h1>Link expired</h1>
+      <p>
+        {state === "missing"
+          ? "This link is incomplete. Open the link from your email again."
+          : message}
+      </p>
+      <a className="btn" href="/start">
+        Start over
+      </a>
     </StaffAuthFrame>
   );
 }

@@ -5,7 +5,9 @@ const out = process.env.CAPTURE_PASSWORD;
 test("password fields have an eye button that shows and hides the password", async ({
   page,
 }) => {
-  for (const path of ["/login", "/start"]) {
+  // Signup asks for the password on the confirmation page.
+  for (const path of ["/login", "/start/confirm#token_hash=abc"]) {
+    await page.goto("about:blank");
     await page.goto(path);
     const field = page.getByLabel("Password", { exact: true });
     await field.fill("correct horse");
@@ -22,7 +24,9 @@ test("password fields have an eye button that shows and hides the password", asy
       await page
         .locator(".password-input")
         .first()
-        .screenshot({ path: `${out}${path.replace("/", "-")}.png` });
+        .screenshot({
+          path: `${out}${path.split("#")[0].replaceAll("/", "-")}.png`,
+        });
     await page.getByRole("button", { name: "Hide password" }).click();
     await expect(field).toHaveAttribute("type", "password");
     // The eye sits inside the field and is reachable by keyboard.

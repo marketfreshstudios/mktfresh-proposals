@@ -65,7 +65,8 @@ test("signup: one card, live address check, confirmation screen", async ({
     await page.getByLabel("First name").fill("Dana");
     await page.getByLabel("Last name").fill("Ruiz");
     await page.getByLabel("Work email").fill("dana@example.test");
-    await page.getByLabel("Password", { exact: true }).fill("correct horse");
+    // The password is chosen after the email is confirmed.
+    await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
     expect(
       (await new AxeBuilder({ page }).include(".account-frame").analyze())
         .violations,
@@ -101,6 +102,7 @@ test("signup: one card, live address check, confirmation screen", async ({
       last_name: "Ruiz",
       email: "dana@example.test",
     });
+    expect(sent).not.toHaveProperty("password");
     if (out)
       await page.screenshot({
         path: `${out}/signup-sent-${width}.png`,
@@ -129,7 +131,6 @@ test("signup: existing email points to sign in; bad links say so", async ({
   await page.getByLabel("First name").fill("A");
   await page.getByLabel("Last name").fill("B");
   await page.getByLabel("Work email").fill("a@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("correct horse");
   await page.getByRole("button", { name: "Start free trial" }).click();
   await expect(
     page.getByText("That email already has a workspace."),
@@ -150,6 +151,8 @@ test("signup: existing email points to sign in; bad links say so", async ({
     }),
   );
   await page.goto("/start/confirm#token_hash=nope");
+  await page.getByLabel("Password", { exact: true }).fill("correct horse");
+  await page.getByRole("button", { name: "Finish setup" }).click();
   await expect(
     page.getByRole("heading", { name: "Link expired" }),
   ).toBeVisible();
@@ -160,4 +163,45 @@ test("signup: existing email points to sign in; bad links say so", async ({
       path: `${out}/signup-expired-1440.png`,
       fullPage: true,
     });
+});
+
+test("signup: the password is chosen after the link confirms the email", async ({
+  page,
+}) => {
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    let posted: unknown;
+    await page.route("**/api/signup/confirm", async (route) => {
+      posted = route.request().postDataJSON();
+      await new Promise((r) => setTimeout(r, 300));
+      route.fulfill({
+        status: 400,
+        json: { error: "Try a different password." },
+      });
+    });
+    await page.goto("about:blank"); // a fresh load, not a hash change
+    await page.goto("/start/confirm#token_hash=abc%2B1");
+    await expect(
+      page.getByRole("heading", { name: "Choose a password" }),
+    ).toBeVisible();
+    expect(page.url()).not.toContain("token_hash");
+    const password = page.getByLabel("Password", { exact: true });
+    await expect(password).toBeFocused();
+    await password.fill("correct horse");
+    expect(
+      (await new AxeBuilder({ page }).include(".account-frame").analyze())
+        .violations,
+    ).toEqual([]);
+    if (out)
+      await page.screenshot({
+        path: `${out}/signup-password-${width}.png`,
+        fullPage: true,
+      });
+    const finish = page.getByRole("button", { name: "Finish setup" });
+    await finish.click();
+    await expect(page.getByText("Try a different password.")).toBeVisible();
+    await expect(finish).toBeEnabled();
+    expect(posted).toEqual({ token_hash: "abc+1", password: "correct horse" });
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
 });
