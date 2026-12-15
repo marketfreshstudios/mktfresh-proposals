@@ -78,6 +78,9 @@ export function eventLabel(
       e.metadata.delivery === "email"
         ? "QuickBooks invoices set to create and email"
         : "QuickBooks invoices set to draft for review",
+    sending_domain_changed: e.metadata.domain
+      ? `Email now sends from ${String(e.metadata.domain)}`
+      : "Email now sends through Yeswell",
     stripe_connect_authorized: "Stripe account connected",
     stripe_connect_disconnected: "Stripe account disconnected",
     stripe_connect_revoked: "Stripe access revoked",

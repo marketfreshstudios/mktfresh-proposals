@@ -3765,7 +3765,7 @@ export function ConnectionsStudio({
       state: health?.email ? "Configured" : "Setup needed",
       line: "Proposals send from the selected staff member. Replies go to that person.",
       detail: data.settings?.sending_domain
-        ? `${data.settings.sending_domain} | verify SPF and DKIM with your provider`
+        ? `Sent from ${data.settings.sending_domain} (verified)`
         : "Sent from Yeswell under each sender's name",
       action: "Settings",
     },
@@ -3978,7 +3978,7 @@ export function ConnectionsStudio({
               label: "Sending domain",
               value: domain || "Yeswell",
               detail: domain
-                ? "Verify SPF and DKIM with your email provider."
+                ? "Verified. Proposals send from this domain."
                 : "Proposals show the sender's name and company, via Yeswell.",
             },
             {
@@ -4000,11 +4000,11 @@ export function ConnectionsStudio({
                   },
                   {
                     title: domain
-                      ? "Set up the domain"
+                      ? "Sent from your domain"
                       : "Sent through Yeswell",
                     detail: domain
-                      ? "Verify the sending domain with your email provider."
-                      : "Email comes from Yeswell's address with your name on it.",
+                      ? "Your domain is verified, so email comes from it."
+                      : "Email comes from Yeswell's address with your name on it. Add your own domain in Workspace › Email sending.",
                     icon: ShieldCheck,
                   },
                   {

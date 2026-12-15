@@ -1,4 +1,5 @@
 import { StyleOverridesSchema } from "./proposal-styles";
+import { SendingDomainSetupSchema } from "./sending-domain-schema";
 import { BusinessStateSchema } from "./business-state";
 import { fontChoice } from "./proposal-fonts";
 import { z } from "zod";
@@ -75,6 +76,8 @@ export const WorkspaceSettingsSchema = z.object({
     .toLowerCase()
     .regex(/^$|^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/)
     .default(""),
+  /** Server-owned: see sending-domain.ts. */
+  sending_domain_setup: SendingDomainSetupSchema.optional(),
   consent_text: z.string().min(20).max(10000),
   writing_style: z.string().max(6000).optional(),
   question_notify_admins: z.boolean().optional(),

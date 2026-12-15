@@ -516,8 +516,9 @@ test("Studio v3 Staff permissions and Team actions retain the existing endpoints
     .getByRole("button", { name: "Email sending", exact: true })
     .click();
   await expect(
-    page.getByLabel("Your own sending domain (optional)"),
-  ).toBeDisabled();
+    page.getByText("Only a super admin can change the sending domain."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add domain" })).toHaveCount(0);
   await page.getByRole("button", { name: "Team", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Invite", exact: true }),
@@ -966,7 +967,7 @@ test("all existing Workspace sections and settings stay reachable after the rest
       /Password by default/,
     ],
     "email-sending": [
-      /Your own sending domain \(optional\)/,
+      /Your own sending domain/,
       /Owner contact name/,
       /Contact email/,
       /Reply-to/,
