@@ -106,8 +106,8 @@ function apply(settings: Settings, setup: SendingDomainSetup | undefined) {
 }
 
 /**
- * The domain MarketFresh used before verification existed (mktfresh.com, added
- * to the account directly). Only the platform's own workspace keeps it.
+ * The domain the platform's own workspace used before verification existed
+ * (added to the account directly). Only that workspace keeps it.
  */
 const legacyDomain = (workspaceId: string, settings: Settings) =>
   workspaceId === LOCAL_WORKSPACE_ID &&
