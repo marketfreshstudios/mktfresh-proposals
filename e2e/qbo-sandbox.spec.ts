@@ -505,35 +505,35 @@ test("customer review shows candidate details and sends the selected or create-n
   await expect(chooser).toHaveCount(0);
 });
 
-test("Home keeps the three areas in place and shows one compact Expiring message", async ({
+test("Home leads with Needs your attention, and Expiring is a compact tab", async ({
   page,
 }) => {
+  // Owner 15 Dec: the Expiring this week card became a tab.
   await page.setViewportSize({ width: 1440, height: 960 });
   await fixture(page);
   await page.goto("/");
   const pipeline = page.getByRole("region", { name: /Pipeline/ });
-  const expiring = page.getByRole("region", { name: "Expiring this week" });
+  const attention = page.getByRole("region", { name: "Needs your attention" });
   await expect(pipeline).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Pricing references" }),
   ).toHaveCount(0);
   await expect(
-    expiring.getByRole("link", { name: "View all", exact: true }),
+    page.getByRole("region", { name: "Expiring this week" }),
+  ).toHaveCount(0);
+  await attention.getByRole("tab", { name: /^Expiring/ }).click();
+  await expect(
+    attention.getByRole("link", { name: "View all expiring", exact: true }),
   ).toBeVisible();
   await expect(
-    expiring.getByText("Nothing closes in the next 7 days."),
+    attention.getByText("Nothing closes in the next 7 days."),
   ).toBeVisible();
-  await expect(expiring.locator("p")).toHaveCount(1);
-  await expect(expiring.locator("svg.lucide-check")).toHaveCount(1);
   const bar = pipeline.locator(".home-pipeline-bar");
   await expect(bar).toHaveCSS("border-radius", "4px");
   await expect(bar.locator("span")).toHaveCount(3);
   await expect(bar.locator("span").first()).toHaveCSS("border-radius", "0px");
-  expect((await expiring.boundingBox())!.height).toBeLessThan(
-    (await pipeline.boundingBox())!.height,
-  );
-  expect((await expiring.boundingBox())!.x).toBeGreaterThan(
-    (await pipeline.boundingBox())!.x,
+  expect((await pipeline.boundingBox())!.y).toBeGreaterThan(
+    (await attention.boundingBox())!.y,
   );
   await capture(page, "home-1440");
 });

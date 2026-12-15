@@ -510,7 +510,7 @@ test("Live review: customer, contacts, setup, shared controls, products and font
         ).toBeVisible();
         await expect(page.locator(".home-pipeline")).toBeVisible();
         await expect(
-          page.getByRole("heading", { name: "Expiring this week" }),
+          page.getByRole("tab", { name: /^Expiring/ }),
         ).toBeVisible();
         if (mode === "complete") {
           await expect(
