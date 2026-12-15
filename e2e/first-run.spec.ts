@@ -141,17 +141,17 @@ for (const width of [1440, 375]) {
           }),
         ).toBeVisible();
       }
+      // Owner 15 Dec: Needs your attention leads, then the pipeline, then setup.
       await expect(
-        page.locator(".home-overview + .home-setup-card + .home-attention"),
+        page.locator(
+          ".home-overview:has(> .home-attention) + .home-setup-card",
+        ),
       ).toBeVisible();
       await expect(
         page.getByRole("heading", { name: "Recent proposals" }),
       ).toBeVisible();
       await expect(
         page.getByRole("heading", { name: "Pipeline 0 proposals" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("heading", { name: "Expiring this week" }),
       ).toBeVisible();
       await expect(setup).toHaveCSS("background-color", "rgb(255, 255, 255)");
       expect(
@@ -447,12 +447,16 @@ test("Staff welcome dismissal follows the account to another device without leav
     await banner(desktop).getByRole("button", { name: "Dismiss" }).click();
     await expect(banner(desktop)).toHaveCount(0);
     await expect(
-      desktop.locator(".home-overview + .home-attention"),
+      desktop.locator(
+        '.home-overview + section[aria-labelledby="home-recent-title"]',
+      ),
     ).toBeVisible();
 
     await mobile.reload();
     await expect(
-      mobile.locator(".home-overview + .home-attention"),
+      mobile.locator(
+        '.home-overview + section[aria-labelledby="home-recent-title"]',
+      ),
     ).toBeVisible();
     await expect(banner(mobile)).toHaveCount(0);
     const otherSession = await request.get("/api/auth/session", {

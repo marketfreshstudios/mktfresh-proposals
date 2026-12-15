@@ -306,11 +306,20 @@ test("Home, list views and action slots use the existing proposal states", async
   await expect(
     page.getByRole("heading", { name: "Needs your attention" }),
   ).toBeVisible();
+  // Owner 15 Dec (option C): one list with tabs; Your move first.
+  const attentionTabs = page.getByRole("tablist", {
+    name: "Needs your attention",
+  });
+  await expect(attentionTabs.getByRole("tab")).toHaveText([
+    "Your move 3",
+    "Expiring 2",
+    "Viewed 1",
+    "Lost 0",
+  ]);
   await expect(page.locator(".home-attention-row .attention-chip")).toHaveText([
-    "AI draft",
-    "Needs countersign",
-    "Viewed",
+    "Countersign",
     "Billing issue",
+    "AI draft",
   ]);
   await expect(page.locator(".home-v4 .btn.action")).toHaveCount(1);
   await expect(page.locator("[data-pipeline-stage-count]")).toHaveText([
@@ -318,14 +327,27 @@ test("Home, list views and action slots use the existing proposal states", async
     "1 Viewed",
     "3 Won",
   ]);
-  await expect(page.locator(".home-expiring li")).toHaveCount(2);
+  await expect(page.locator(".home-expiring")).toHaveCount(0);
+  await capture(page, "home-1440");
+  await attentionTabs.getByRole("tab", { name: /^Expiring/ }).click();
+  await expect(page.locator(".home-attention-row")).toHaveCount(2);
   await expect(
-    page.locator(".home-expiring").getByRole("link", { name: /Cedar Law/ }),
+    page
+      .locator(".home-attention-title")
+      .getByRole("link", { name: /Cedar Law/ }),
   ).toHaveAttribute("href", `/proposals/${f.waiting.id}?view=record`);
+  await capture(page, "home-expiring-1440");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await attentionTabs.getByRole("tab", { name: /^Your move/ }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await capture(page, "home-390");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await attentionTabs.getByRole("tab", { name: /^Your move/ }).click();
   // Proposal titles on Home open the details page, not the editor.
   for (const link of await page.locator(".home-attention-title a").all())
     await expect(link).toHaveAttribute("href", /\?view=record$/);
-  await capture(page, "home-1440");
   await page.goto("/proposals");
   const tabs = page.getByRole("tablist", { name: "Proposal views" });
   const proposalCount = page.locator(".page-header p");

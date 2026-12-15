@@ -423,6 +423,9 @@ export type Proposal = {
   archived_by?: string;
   marked_won_by?: string;
   marked_lost_by?: string;
+  /** Owner 15 Dec: billing handled outside Yeswell. `key` is the billing
+   * state it was resolved for, so a new failure shows up again. */
+  billing_resolved?: { at: string; by: string; key: string };
   /** Read-only list summary; full evidence is loaded on the record. */
   version_count?: number;
   creation_warnings?: string[];

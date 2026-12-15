@@ -173,16 +173,18 @@ test.describe("Staff content surfaces", () => {
     const f = await fixture(page);
     await page.goto("/");
     await table(page.locator(".proposal-rows.staff-table"));
-    await surface(page.locator(".home-expiring-card"));
     const attention = page.getByRole("region", {
       name: "Needs your attention",
     });
+    // Drafts now count as Your move, so check the empty card on Lost.
+    await attention.getByRole("tab", { name: /^Lost/ }).click();
     const attentionCard = attention.locator(".home-attention-empty");
     await surface(attentionCard);
     await expect(attentionCard).toHaveCSS("border-top-width", "1px");
     await expect(attentionCard).toHaveText(
-      "You’re all caught up. Drafts to review, signatures to countersign and billing problems will appear here.",
+      "No proposals lost in the last 30 days.",
     );
+    await attention.getByRole("tab", { name: /^Your move/ }).click();
     await screenshot(page, "home-recent-1440");
 
     for (const view of listViews) {
@@ -747,7 +749,7 @@ test("staff pages and account states have one title and a sequential heading out
   const outlines: Record<string, string[]> = {};
   let homeType: string[] | undefined;
   const expectedCanvas: Record<string, string[]> = {
-    "/": ["Expiring this week", "Needs your attention", "Recent proposals"],
+    "/": ["Needs your attention", "Recent proposals"],
     "/reports": ["Breakdowns", "Engagement"],
     "/studio/templates": ["Saved blocks"],
     "/studio/templates?view=blocks": ["Saved blocks"],
