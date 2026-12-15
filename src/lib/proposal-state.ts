@@ -41,6 +41,18 @@ export const waitingForInvoiceCountersignature = (p: Proposal) =>
       link.provider === "qbo" &&
       (link.status === "succeeded" || link.external_object_id),
   );
+/** A fingerprint of the proposal's billing state: it changes when a link
+ * or billing job changes, so a resolved problem that recurs shows again. */
+export const billingStateKey = (p: Proposal) =>
+  [
+    ...p.billing_links.map((l) => `${l.provider}:${l.status}:${l.attempts}`),
+    ...p.jobs
+      .filter((j) => j.kind === "billing" && j.status !== "done")
+      .map((j) => `${j.id}:${j.attempts}`),
+  ].join(",");
+/** Someone marked this billing problem as handled outside Yeswell. */
+export const billingResolved = (p: Proposal) =>
+  !!p.billing_resolved && p.billing_resolved.key === billingStateKey(p);
 export const billingIssues = (p: Proposal) => {
   const waiting = waitingForInvoiceCountersignature(p);
   return (
@@ -109,7 +121,8 @@ export function inView(p: Proposal, view: string) {
       won: ["signed_by_client", "completed"].includes(p.status),
       "needs-countersign": needsCountersign(p),
       lost: p.status === "declined",
-      "billing-issues": billingIssues(p) || subscriptionNotLinked(p),
+      "billing-issues":
+        (billingIssues(p) && !billingResolved(p)) || subscriptionNotLinked(p),
     }[view] ?? false
   );
 }

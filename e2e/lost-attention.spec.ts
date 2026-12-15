@@ -127,6 +127,10 @@ test("lost proposals leave Active, show on Home with the reason, and attention i
   );
 
   await page.goto("/");
+  await page
+    .getByRole("tablist", { name: "Needs your attention" })
+    .getByRole("tab", { name: /^Lost/ })
+    .click();
   const row = page.locator('.home-attention-row[data-kind="lost"]', {
     hasText: p.title,
   });
@@ -144,6 +148,10 @@ test("lost proposals leave Active, show on Home with the reason, and attention i
   await expect(row).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Dismissed");
   await page.reload();
+  await page
+    .getByRole("tablist", { name: "Needs your attention" })
+    .getByRole("tab", { name: /^Lost/ })
+    .click();
   await expect(page.locator(".home-attention-list")).toBeVisible();
   await expect(row).toHaveCount(0);
 });

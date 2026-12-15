@@ -264,23 +264,23 @@ test("Home animates Pipeline amounts and stage widths without moving its section
     "2 Viewed",
     "1 Won",
   ]);
-  await expect(page.locator(".home-expiring li")).toHaveCount(3);
-  await expect(page.getByRole("link", { name: "View all 5" })).toHaveAttribute(
-    "href",
-    "/proposals?view=expiring",
-  );
-  await expect(
-    page.getByRole("link", { name: "Extend Local visibility" }),
-  ).toHaveAttribute("href", `/proposals/${cedar.id}?view=send`);
+  // Owner 15 Dec: expiring proposals are a tab of Needs your attention.
+  const attentionTabs = page.getByRole("tablist", {
+    name: "Needs your attention",
+  });
   await expect(
     page.locator(".home-attention-row .btn:not(.home-attention-dismiss)"),
-  ).toHaveText([
-    "Review",
-    "Sign Oak & Pine Bakery: Care renewal",
-    "Remind",
-    "Remind",
-    "Open",
-  ]);
+  ).toHaveText(["Sign Oak & Pine Bakery: Care renewal", "Open", "Review"]);
+  await attentionTabs.getByRole("tab", { name: /^Expiring/ }).click();
+  await expect(page.locator(".home-attention-row")).toHaveCount(5);
+  await expect(
+    page.getByRole("link", { name: "Extend Cedar Law: Local visibility" }),
+  ).toHaveAttribute("href", `/proposals/${cedar.id}?view=send`);
+  await attentionTabs.getByRole("tab", { name: /^Viewed/ }).click();
+  await expect(
+    page.locator(".home-attention-row .btn:not(.home-attention-dismiss)"),
+  ).toHaveText(["Remind", "Remind"]);
+  await attentionTabs.getByRole("tab", { name: /^Your move/ }).click();
   await expect(
     page.locator(".home-attention-row .btn:is(.action, .primary)"),
   ).toHaveCount(0);
@@ -323,13 +323,23 @@ test("Home animates Pipeline amounts and stage widths without moving its section
   expect((await attention.boundingBox())!.y).toBe(attentionY);
   await capture(page, "range-600ms", "pipeline");
   await page.clock.resume();
-  await page.getByRole("link", { name: "View all 5" }).click();
+  await page
+    .getByRole("tablist", { name: "Needs your attention" })
+    .getByRole("tab", { name: /^Expiring/ })
+    .click();
+  await page.getByRole("link", { name: "View all expiring" }).click();
   await expect(
     page.getByRole("button", { name: "More views, showing Expiring" }),
   ).toBeVisible();
   await expect(page.locator(".proposal-row")).toHaveCount(5);
   await page.goto("/");
-  await page.getByRole("link", { name: "Extend Local visibility" }).click();
+  await page
+    .getByRole("tablist", { name: "Needs your attention" })
+    .getByRole("tab", { name: /^Expiring/ })
+    .click();
+  await page
+    .getByRole("link", { name: "Extend Cedar Law: Local visibility" })
+    .click();
   await expect(page.getByLabel("Valid until", { exact: true })).toHaveValue(
     "2026-11-11",
   );

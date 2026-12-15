@@ -125,6 +125,7 @@ import {
   canCountersign,
   needsCountersign,
   billingIssues,
+  billingResolved,
   billingOpen,
   billingWait,
   nextAction,
@@ -1331,6 +1332,10 @@ export function ProposalListV4({
     </div>
   );
 }
+type AttentionTab = "move" | "expiring" | "viewed" | "lost";
+const openQuestions = (p: Proposal) =>
+  (p as Proposal & { question_summary?: QuestionSummary }).question_summary
+    ?.open ?? 0;
 /** The client's decline or the staff "mark as lost" event. */
 function lostEvent(p: Proposal) {
   return p.events.findLast((e) =>
@@ -1450,6 +1455,7 @@ export function HomeV4({
   const [actionError, setActionError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [tab, setTab] = useState<AttentionTab>("move");
   const active = rows.filter((p) => inView(p, "all"));
   const timezone = data.settings?.timezone ?? "UTC";
   const now = new Date();
@@ -1482,66 +1488,116 @@ export function HomeV4({
       setHidden((old) => old.filter((k) => k !== key));
     }
   }
-  const attention = [
+  const expiry = (p: Proposal) =>
+    p.published_state ? p.published_state.valid_until : p.valid_until;
+  const visible = (kind: string) => (p: Proposal) =>
+    !dismissed.has(attentionKey(kind, p));
+  const billingWaiting = (p: Proposal) =>
+    !billingIssues(p) &&
+    p.billing_links.some(
+      (l) => l.provider === "stripe" && l.metadata?.requires_checkout === true,
+    ) &&
+    !!p.client_signed_at &&
+    now.getTime() - Date.parse(p.client_signed_at) >= 7 * 86_400_000;
+  type Item = { kind: string; label: string; p: Proposal };
+  const items = (kind: string, label: string, list: Proposal[]): Item[] =>
+    list.filter(visible(kind)).map((p) => ({ kind, label, p }));
+  const byUpdated = (a: Proposal, b: Proposal) =>
+    Date.parse(b.updated_at ?? b.created_at) -
+    Date.parse(a.updated_at ?? a.created_at);
+  // Owner 15 Dec (option C): one list with tabs. "Your move" holds only
+  // what someone here has to act on; the rest is there to keep an eye on.
+  const attentionTabs: { key: AttentionTab; label: string; items: Item[] }[] = [
     {
-      kind: "review",
-      label: "AI draft",
-      rows: active.filter((p) => p.status === "draft" && p.ai_unreviewed),
+      key: "move",
+      label: "Your move",
+      items: [
+        ...items(
+          "question",
+          "Question",
+          active.filter((p) => openQuestions(p) > 0),
+        ),
+        ...items("signature", "Countersign", active.filter(needsCountersign)),
+        ...items(
+          "billing",
+          "Billing issue",
+          active.filter((p) => billingIssues(p) && !billingResolved(p)),
+        ),
+        ...items(
+          "billing_waiting",
+          "Billing waiting",
+          active.filter((p) => billingWaiting(p) && !billingResolved(p)),
+        ),
+        ...items(
+          "review",
+          "AI draft",
+          active.filter((p) => p.status === "draft" && p.ai_unreviewed),
+        ),
+        ...items(
+          "draft",
+          "Draft",
+          active
+            .filter((p) => p.status === "draft" && !p.ai_unreviewed)
+            .toSorted(byUpdated),
+        ),
+      ],
     },
     {
-      kind: "signature",
-      label: "Needs countersign",
-      rows: active.filter(needsCountersign),
+      key: "expiring",
+      label: "Expiring",
+      items: items(
+        "expiring",
+        "Expiring",
+        active
+          .filter((p) => expiringWithinSevenDays(p, now.getTime(), timezone))
+          .sort((a, b) => Date.parse(expiry(a)!) - Date.parse(expiry(b)!)),
+      ),
     },
     {
-      kind: "viewed",
+      key: "viewed",
       label: "Viewed",
-      rows: active.filter((p) => p.status === "viewed"),
-    },
-    {
-      kind: "billing",
-      label: "Billing issue",
-      rows: active.filter(billingIssues),
-    },
-    {
-      // Signed a week ago or more and the client still hasn't set up
-      // billing (the reminder emails have gone out).
-      kind: "billing_waiting",
-      label: "Billing waiting",
-      rows: active.filter(
-        (p) =>
-          !billingIssues(p) &&
-          p.billing_links.some(
-            (l) =>
-              l.provider === "stripe" && l.metadata?.requires_checkout === true,
-          ) &&
-          !!p.client_signed_at &&
-          now.getTime() - Date.parse(p.client_signed_at) >= 7 * 86_400_000,
+      items: items(
+        "viewed",
+        "Viewed",
+        active.filter((p) => p.status === "viewed"),
       ),
     },
     {
       // Owner 9 Dec: lost proposals show here (not in the Active list) with
       // the client's reason, for 30 days or until dismissed.
-      kind: "lost",
+      key: "lost",
       label: "Lost",
-      rows: active.filter((p) => {
-        const lost = lostEvent(p);
-        return (
-          p.status === "declined" &&
-          !!lost &&
-          now.getTime() - Date.parse(lost.created_at) < 30 * 86_400_000
-        );
-      }),
+      items: items(
+        "lost",
+        "Lost",
+        active.filter((p) => {
+          const lost = lostEvent(p);
+          return (
+            p.status === "declined" &&
+            !!lost &&
+            now.getTime() - Date.parse(lost.created_at) < 30 * 86_400_000
+          );
+        }),
+      ),
     },
-  ].map((group) => ({
-    ...group,
-    rows: group.rows.filter((p) => !dismissed.has(attentionKey(group.kind, p))),
-  }));
-  const expiry = (p: Proposal) =>
-    p.published_state ? p.published_state.valid_until : p.valid_until;
-  const expiring = active
-    .filter((p) => expiringWithinSevenDays(p, now.getTime(), timezone))
-    .sort((a, b) => Date.parse(expiry(a)!) - Date.parse(expiry(b)!));
+  ];
+  const current = attentionTabs.find((t) => t.key === tab)!;
+  async function resolveBilling(p: Proposal) {
+    if (actionBusy) return;
+    setActionBusy(true);
+    setActionError("");
+    try {
+      const next = await post<Proposal>(`/api/proposals/${p.id}/actions`, {
+        revision: p.revision,
+        action: "resolve_billing",
+      });
+      setRows((old) => old.map((row) => (row.id === p.id ? next : row)));
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setActionBusy(false);
+    }
+  }
   const weekday = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     timeZone: timezone,
@@ -1590,99 +1646,104 @@ export function HomeV4({
         </Banner>
       )}
       <div className="home-overview">
-        <HomePipeline
-          proposals={rows}
-          timezone={timezone}
-          currency={data.settings?.currency}
-          savedRange={data.account?.home_pipeline_range}
-        />
-        <section className="home-expiring" aria-labelledby="expiring-title">
+        <section className="home-attention" aria-labelledby="attention-title">
           <StaffSectionHeading
-            id="expiring-title"
+            id="attention-title"
             action={
-              <a href="/proposals?view=expiring">
-                {expiring.length ? `View all ${expiring.length}` : "View all"}
-              </a>
+              tab === "move" ? (
+                <a href="/proposals">View all proposals</a>
+              ) : (
+                <a href={`/proposals?view=${tab}`}>
+                  View all {tab === "lost" ? "lost" : tab}
+                </a>
+              )
             }
           >
-            Expiring this week{" "}
-            <span className="home-section-count" aria-hidden="true">
-              {expiring.length}
-            </span>
+            Needs your attention
           </StaffSectionHeading>
-          <div className="home-expiring-card">
-            {expiring.length ? (
-              <ul role="list">
-                {expiring.slice(0, 3).map((p) => (
-                  <li key={p.id}>
-                    <a
-                      className="home-expiring-proposal"
-                      href={`/proposals/${p.id}?view=record`}
-                    >
-                      <strong>{p.client.company}</strong>
-                      <small>{p.title}</small>
-                    </a>
-                    <time
-                      dateTime={expiry(p)!}
-                      title={readableDate(expiry(p)!, timezone)}
-                    >
-                      Closes {weekday.format(new Date(expiry(p)!))}
-                    </time>
-                    {canEditRecord(p) && (
-                      <a
-                        className="btn secondary"
-                        href={`/proposals/${p.id}?view=send`}
-                        aria-label={`Extend ${p.title}`}
-                      >
-                        Extend
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="home-expiring-empty">
-                <chromeIcons.check size={16} aria-hidden="true" />
-                Nothing closes in the next 7 days.
+          <div
+            className="home-attention-tabs"
+            role="tablist"
+            aria-label="Needs your attention"
+            data-tab-style="underline"
+          >
+            {attentionTabs.map(({ key, label, items }) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`attention-tab-${key}`}
+                aria-controls="attention-panel"
+                aria-selected={tab === key}
+                tabIndex={tab === key ? 0 : -1}
+                onClick={() => setTab(key)}
+                onKeyDown={(e) => {
+                  const order = attentionTabs.map((t) => t.key);
+                  const at = order.indexOf(key);
+                  const next =
+                    e.key === "ArrowRight"
+                      ? order[(at + 1) % order.length]
+                      : e.key === "ArrowLeft"
+                        ? order[(at - 1 + order.length) % order.length]
+                        : null;
+                  if (!next) return;
+                  e.preventDefault();
+                  setTab(next);
+                  document.getElementById(`attention-tab-${next}`)?.focus();
+                }}
+              >
+                {label} <span className="count-chip">{items.length}</span>
+              </button>
+            ))}
+          </div>
+          <div
+            className="home-attention-list"
+            role="tabpanel"
+            id="attention-panel"
+            aria-labelledby={`attention-tab-${tab}`}
+          >
+            {!current.items.length && (
+              <p className="home-attention-empty">
+                {tab === "move" ? (
+                  <>
+                    <strong>You’re all caught up.</strong> Client questions,
+                    proposals to countersign, drafts to send and billing
+                    problems will appear here.
+                  </>
+                ) : tab === "expiring" ? (
+                  "Nothing closes in the next 7 days."
+                ) : tab === "viewed" ? (
+                  "No viewed proposals are waiting on a client decision."
+                ) : (
+                  "No proposals lost in the last 30 days."
+                )}
               </p>
             )}
-          </div>
-        </section>
-      </div>
-      <HomeSetup data={data} onChanged={onSetupChanged} />
-      <section className="home-attention" aria-labelledby="attention-title">
-        <StaffSectionHeading
-          id="attention-title"
-          action={<a href="/proposals">View all proposals</a>}
-        >
-          Needs your attention
-        </StaffSectionHeading>
-        <div className="home-attention-list">
-          {attention.every((group) => !group.rows.length) && (
-            <p className="home-attention-empty">
-              <strong>You’re all caught up.</strong> Drafts to review,
-              signatures to countersign and billing problems will appear here.
-            </p>
-          )}
-          {attention.flatMap(({ kind, label, rows }) =>
-            rows.map((p) => {
+            {current.items.map(({ kind, label, p }) => {
               const client = p.signers.find(
                 (signer) => signer.role === "client",
               );
+              const open = openQuestions(p);
               const context =
-                kind === "review"
-                  ? `Drafted by ${p.ai_connector || "an AI assistant"}`
-                  : kind === "signature" && client
-                    ? `Signed by ${client.name} | ${shortDate.format(new Date(client.signed_at))}`
-                    : kind === "viewed" && p.first_viewed_at
-                      ? `Opened ${shortDate.format(new Date(p.first_viewed_at))}`
-                      : kind === "billing"
-                        ? "Review the billing handoff"
-                        : kind === "billing_waiting" && client
-                          ? `Signed ${shortDate.format(new Date(client.signed_at))} | billing not set up yet`
-                          : kind === "lost"
-                            ? lostContext(p)
-                            : "The client is deciding";
+                kind === "question"
+                  ? `${open} open ${open === 1 ? "question" : "questions"} from the client`
+                  : kind === "review"
+                    ? `Drafted by ${p.ai_connector || "an AI assistant"}`
+                    : kind === "draft"
+                      ? `Not sent yet | edited ${shortDate.format(new Date(p.updated_at ?? p.created_at))}`
+                      : kind === "signature" && client
+                        ? `Signed by ${client.name} | ${shortDate.format(new Date(client.signed_at))}`
+                        : kind === "expiring"
+                          ? `Closes ${weekday.format(new Date(expiry(p)!))}, ${shortDate.format(new Date(expiry(p)!))}`
+                          : kind === "viewed" && p.first_viewed_at
+                            ? `Opened ${shortDate.format(new Date(p.first_viewed_at))}`
+                            : kind === "billing"
+                              ? "Review the billing handoff"
+                              : kind === "billing_waiting" && client
+                                ? `Signed ${shortDate.format(new Date(client.signed_at))} | billing not set up yet`
+                                : kind === "lost"
+                                  ? lostContext(p)
+                                  : "The client is deciding";
               const amounts = totals(p.quote);
               const summary = [
                 amounts.one_time_total
@@ -1697,6 +1758,7 @@ export function HomeV4({
               ]
                 .filter(Boolean)
                 .join(" | ");
+              const billing = kind === "billing" || kind === "billing_waiting";
               return (
                 <article
                   className="home-attention-row"
@@ -1724,28 +1786,66 @@ export function HomeV4({
                     <Button busy={actionBusy} onClick={() => void remind(p)}>
                       Remind
                     </Button>
+                  ) : kind === "expiring" && canEditRecord(p) ? (
+                    <a
+                      className="btn"
+                      href={`/proposals/${p.id}?view=send`}
+                      aria-label={`Extend ${p.client.company}: ${p.title}`}
+                    >
+                      Extend
+                    </a>
                   ) : (
                     <a
                       className="btn"
-                      href={`/proposals/${p.id}${kind === "review" ? "" : "?view=record"}`}
+                      href={
+                        kind === "review"
+                          ? `/proposals/${p.id}`
+                          : kind === "draft"
+                            ? `/proposals/${p.id}?view=send`
+                            : `/proposals/${p.id}?view=record`
+                      }
                     >
-                      {kind === "review" ? "Review" : "Open"}
+                      {kind === "review"
+                        ? "Review"
+                        : kind === "draft"
+                          ? "Send"
+                          : kind === "question"
+                            ? "Reply"
+                            : "Open"}
                     </a>
                   )}
-                  <button
-                    type="button"
-                    className="btn ghost home-attention-dismiss"
-                    aria-label={`Dismiss ${label}: ${p.client.company}, ${p.title}`}
-                    onClick={() => void dismiss(attentionKey(kind, p))}
-                  >
-                    Dismiss
-                  </button>
+                  {billing ? (
+                    <button
+                      type="button"
+                      className="btn ghost home-attention-dismiss"
+                      aria-label={`Resolve: ${p.client.company}, ${p.title}`}
+                      onClick={() => void resolveBilling(p)}
+                    >
+                      Resolve
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn ghost home-attention-dismiss"
+                      aria-label={`Dismiss ${label}: ${p.client.company}, ${p.title}`}
+                      onClick={() => void dismiss(attentionKey(kind, p))}
+                    >
+                      Dismiss
+                    </button>
+                  )}
                 </article>
               );
-            }),
-          )}
-        </div>
-      </section>
+            })}
+          </div>
+        </section>
+        <HomePipeline
+          proposals={rows}
+          timezone={timezone}
+          currency={data.settings?.currency}
+          savedRange={data.account?.home_pipeline_range}
+        />
+      </div>
+      <HomeSetup data={data} onChanged={onSetupChanged} />
       <section aria-labelledby="home-recent-title">
         <StaffSectionHeading
           id="home-recent-title"

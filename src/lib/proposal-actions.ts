@@ -1,3 +1,4 @@
+import { billingIssues, billingStateKey } from "./proposal-state";
 import { businessState, businessStateError } from "./business-state";
 import {
   reminderCycle,
@@ -31,6 +32,7 @@ export const proposalActions = [
   "mark_lost",
   "remind",
   "resend_billing_link",
+  "resolve_billing",
   "mark_sent",
   "archive",
   "unarchive",
@@ -282,6 +284,26 @@ export async function proposalAction(
         { reason: note },
         timestamp,
       );
+      return;
+    }
+    if (action === "resolve_billing") {
+      // Owner 15 Dec: billing was handled outside Yeswell, so stop showing
+      // it as a problem until something about billing changes.
+      check(
+        billingIssues(p) ||
+          p.billing_links.some(
+            (l) =>
+              l.provider === "stripe" && l.metadata?.requires_checkout === true,
+          ),
+        "There is no billing problem to resolve",
+        409,
+      );
+      p.billing_resolved = {
+        at: timestamp,
+        by: actor.actor,
+        key: billingStateKey(p),
+      };
+      event(p, "billing_resolved", actor, { note }, timestamp);
       return;
     }
     if (action === "resend_billing_link") {

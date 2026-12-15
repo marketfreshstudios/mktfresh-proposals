@@ -23,11 +23,26 @@
   color: var(--ink-muted);
   font: 500 14px/20px var(--font-ui);
 }
+/* Owner 15 Dec (option C): the tabbed attention list leads, full width,
+   and the pipeline follows it. */
 .ink-clay .home-overview {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: 28px;
+}
+.home-attention-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-block-end: var(--space-3);
+}
+.home-attention-tabs::-webkit-scrollbar {
+  display: none;
+}
+.home-attention-tabs > button {
+  flex: none;
+  white-space: nowrap;
 }
 .ink-clay :is(.home-pipeline, .next-card) {
   color: var(--hero-ink);
@@ -312,6 +327,22 @@
   --attention-marker: var(--st-lost-strong);
   --attention-soft: var(--st-lost-soft);
   --attention-ink: var(--st-lost-ink);
+}
+/* Owner 15 Dec: the new kinds on the tabbed list. */
+.home-attention-row:is([data-kind="draft"], [data-kind="billing_waiting"]) {
+  --attention-marker: var(--st-draft-strong);
+  --attention-soft: var(--st-draft-soft);
+  --attention-ink: var(--st-draft-ink);
+}
+.home-attention-row[data-kind="question"] {
+  --attention-marker: var(--st-sent-strong);
+  --attention-soft: var(--st-sent-soft);
+  --attention-ink: var(--st-sent-ink);
+}
+.home-attention-row[data-kind="expiring"] {
+  --attention-marker: var(--st-viewed-strong);
+  --attention-soft: var(--st-viewed-soft);
+  --attention-ink: var(--st-viewed-ink);
 }
 .attention-chip {
   justify-self: start;
