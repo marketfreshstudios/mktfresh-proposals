@@ -36,7 +36,6 @@ export const SignupSchema = z
       .max(254)
       .pipe(z.email())
       .transform((email) => email.toLowerCase()),
-    password: StaffPasswordSchema,
   })
   .strict();
 export type SignupInput = z.infer<typeof SignupSchema>;
@@ -65,16 +64,10 @@ export type SignupDeps = {
     workspace_id: string | null;
     confirmed: boolean;
   } | null>;
-  createUser(
-    email: string,
-    password: string,
-    fullName: string,
-  ): Promise<string>;
-  updatePendingUser(
-    id: string,
-    password: string,
-    fullName: string,
-  ): Promise<void>;
+  /** Creates an unconfirmed account with no password. The person chooses
+   * one after they open the link, so nobody else can set it. */
+  createUser(email: string, fullName: string): Promise<string>;
+  updatePendingUser(id: string, fullName: string): Promise<void>;
   reserve(
     user: string,
     slug: string,
@@ -226,11 +219,12 @@ export async function startSignup(raw: unknown, ip: string, deps: SignupDeps) {
   // hold on the address isn't "taken". The hold itself decides below.
   if (!identity && !(await deps.addressFree(input.slug))) throw await taken();
   // An unconfirmed identity has never proven it owns the email; the person who
-  // does can always start over, and only they receive the link.
+  // does can always start over, and only they receive the link. No password is
+  // taken here: it is chosen on the confirmation page, after the link proves
+  // the email (security check 2026-12, finding 2).
   const user = identity
-    ? (await deps.updatePendingUser(identity.id, input.password, fullName),
-      identity.id)
-    : await deps.createUser(input.email, input.password, fullName);
+    ? (await deps.updatePendingUser(identity.id, fullName), identity.id)
+    : await deps.createUser(input.email, fullName);
   const reserved = await deps.reserve(
     user,
     input.slug,
@@ -274,31 +268,77 @@ export async function resendSignup(raw: unknown, ip: string, deps: SignupDeps) {
   return { sent: true };
 }
 
-export async function completeSignup(raw: unknown) {
-  const { token_hash } = z
-    .object({ token_hash: z.string().min(1).max(2000) })
-    .strict()
-    .parse(raw);
-  const { data, error } = await authClient().auth.verifyOtp({
-    token_hash,
-    type: "magiclink",
-  });
+type Session = { access_token: string; user: { id: string } };
+export type CompleteSignupDeps<S extends Session = Session> = {
+  verify(tokenHash: string): Promise<S | null>;
+  setPassword(user: string, password: string): Promise<void>;
+  complete(
+    user: string,
+  ): Promise<{ workspace_id: string; slug: string | null } | null>;
+  /** Signs out every other session of this person. */
+  signOutOthers(accessToken: string): Promise<void>;
+};
+
+export const CompleteSignupSchema = z
+  .object({
+    token_hash: z.string().min(1).max(2000),
+    password: StaffPasswordSchema,
+  })
+  .strict();
+
+/** The link proves the email; only then is the password set. */
+export async function completeSignup<S extends Session>(
+  raw: unknown,
+  deps: CompleteSignupDeps<S>,
+) {
+  const { token_hash, password } = CompleteSignupSchema.parse(raw);
+  const session = await deps.verify(token_hash);
   check(
-    !error && data.session && data.user,
+    session,
     "This link is invalid or expired. Start over to get a new one.",
     410,
   );
-  const result = await supabase().rpc("complete_workspace_signup", {
-    target_user: data.user!.id,
-  });
-  check(
-    !result.error && result.data?.length,
-    "This signup has expired. Start over to get a new link.",
-    410,
-  );
+  await deps.setPassword(session!.user.id, password);
+  const row = await deps.complete(session!.user.id);
+  check(row, "This signup has expired. Start over to get a new link.", 410);
+  await deps.signOutOthers(session!.access_token);
   forgetWorkspaceAddresses();
-  const row = result.data[0] as { workspace_id: string; slug: string | null };
-  return { session: data.session!, origin: workspaceOrigin(row.slug) };
+  return { session: session!, origin: workspaceOrigin(row!.slug) };
+}
+
+export function supabaseCompleteSignupDeps() {
+  const db = supabase();
+  return {
+    async verify(token_hash: string) {
+      const { data, error } = await authClient().auth.verifyOtp({
+        token_hash,
+        type: "magiclink",
+      });
+      return !error && data.session && data.user ? data.session : null;
+    },
+    async setPassword(user: string, password: string) {
+      const { error } = await db.auth.admin.updateUserById(user, { password });
+      check(!error, "Could not save that password. Try a different one.", 400);
+    },
+    async complete(user: string) {
+      const result = await db.rpc("complete_workspace_signup", {
+        target_user: user,
+      });
+      return !result.error && result.data?.length
+        ? (result.data[0] as { workspace_id: string; slug: string | null })
+        : null;
+    },
+    async signOutOthers(accessToken: string) {
+      const { error } = await db.auth.admin.signOut(accessToken, "others");
+      if (error) throw new AppError(503, "Signup is unavailable. Try again.");
+    },
+  } satisfies CompleteSignupDeps<
+    NonNullable<
+      Awaited<
+        ReturnType<ReturnType<typeof authClient>["auth"]["verifyOtp"]>
+      >["data"]["session"]
+    >
+  >;
 }
 
 export function supabaseSignupDeps(): SignupDeps {
@@ -322,23 +362,21 @@ export function supabaseSignupDeps(): SignupDeps {
       return data === true;
     },
     identity: (email) => auth.findByEmail(email),
-    async createUser(email, password, fullName) {
+    async createUser(email, fullName) {
       const { data, error } = await db.auth.admin.createUser({
         email,
-        password,
         email_confirm: false,
         user_metadata: { full_name: fullName },
       });
       check(
         !error && data.user,
-        "Could not create your account. Check the password and try again.",
+        "Could not create your account. Try again.",
         400,
       );
       return data.user!.id;
     },
-    async updatePendingUser(id, password, fullName) {
+    async updatePendingUser(id, fullName) {
       const { error } = await db.auth.admin.updateUserById(id, {
-        password,
         user_metadata: { full_name: fullName },
       });
       check(!error, "Could not update your account. Try again.", 400);

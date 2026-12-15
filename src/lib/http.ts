@@ -281,6 +281,7 @@ import {
   resendSignup,
   signupEnabled,
   signupIp,
+  supabaseCompleteSignupDeps,
   startSignup,
   supabaseSignupDeps,
 } from "./signup";
@@ -468,7 +469,10 @@ async function handleRoute(
       }
       if (path[1] === "confirm" && path.length === 2 && method === "POST") {
         check(sameOrigin(req), "Same-origin request required", 403);
-        const done = await completeSignup(await body(req));
+        const done = await completeSignup(
+          await body(req),
+          supabaseCompleteSignupDeps(),
+        );
         await recordStaffDevice(req, done.session);
         const response = json({ authenticated: true, origin: done.origin });
         const hint = staffIdentityCookie(done.session.user.id);
