@@ -3,8 +3,10 @@ import {
   SignupError,
   addressFromName,
   checkAddress,
+  completeSignup,
   resendSignup,
   startSignup,
+  type CompleteSignupDeps,
   type SignupDeps,
 } from "../src/lib/signup";
 import { postgresFixture } from "./postgres-fixture";
@@ -24,7 +26,6 @@ const input = {
   first_name: "Dana",
   last_name: "Ruiz",
   email: "Dana@NorthStar.test",
-  password: "correct horse",
 };
 function fakes(over: Partial<SignupDeps> = {}) {
   const sent: { to: string; text: string; html: string; subject: string }[] =
@@ -142,8 +143,9 @@ describe("signup", () => {
     await expect(
       startSignup({ ...input, slug: "www" }, "ip", fakes().deps),
     ).rejects.toThrow();
+    // The password is chosen after the link proves the email, never here.
     await expect(
-      startSignup({ ...input, password: "short" }, "ip", fakes().deps),
+      startSignup({ ...input, password: "correct horse" }, "ip", fakes().deps),
     ).rejects.toThrow();
     await expect(
       startSignup({ ...input, extra: 1 }, "ip", fakes().deps),
@@ -329,5 +331,56 @@ describe("signup database", () => {
     await expect(
       db.query("select * from public.complete_workspace_signup($1)", [b]),
     ).rejects.toThrow(/taken/);
+  });
+});
+
+describe("finishing a signup", () => {
+  type S = { access_token: string; user: { id: string } };
+  function done(over: Partial<CompleteSignupDeps<S>> = {}) {
+    const calls: string[] = [];
+    const deps: CompleteSignupDeps<S> = {
+      verify: async (t) =>
+        t === "good" ? { access_token: "jwt", user: { id: "u1" } } : null,
+      setPassword: async (u, p) => void calls.push(`password:${u}:${p}`),
+      complete: async () => ({ workspace_id: "w1", slug: "northstar" }),
+      signOutOthers: async (jwt) => void calls.push(`signout:${jwt}`),
+      ...over,
+    };
+    return { deps, calls };
+  }
+  it("sets the password only after the link checks out, then signs out every other session", async () => {
+    const f = done();
+    const result = await completeSignup(
+      { token_hash: "good", password: "correct horse" },
+      f.deps,
+    );
+    expect(result.session.user.id).toBe("u1");
+    expect(f.calls).toEqual(["password:u1:correct horse", "signout:jwt"]);
+  });
+  it("never touches the password for a bad link or a weak password", async () => {
+    const bad = done();
+    const e = await completeSignup(
+      { token_hash: "nope", password: "correct horse" },
+      bad.deps,
+    ).catch((x) => x);
+    expect(e.status).toBe(410);
+    expect(bad.calls).toEqual([]);
+    const weak = done();
+    await expect(
+      completeSignup({ token_hash: "good", password: "short" }, weak.deps),
+    ).rejects.toThrow();
+    await expect(
+      completeSignup({ token_hash: "good" }, weak.deps),
+    ).rejects.toThrow();
+    expect(weak.calls).toEqual([]);
+  });
+  it("refuses an expired hold", async () => {
+    const f = done({ complete: async () => null });
+    const e = await completeSignup(
+      { token_hash: "good", password: "correct horse" },
+      f.deps,
+    ).catch((x) => x);
+    expect(e.status).toBe(410);
+    expect(f.calls).not.toContain("signout:jwt");
   });
 });
