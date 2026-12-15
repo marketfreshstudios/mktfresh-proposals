@@ -2688,3 +2688,143 @@
 .studio-variable-price {
   grid-column: 1 / -1;
 }
+
+/* Workspace › Email sending: own, verified sending domain (Dec 2026). */
+.sending-domain {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+.sending-domain h3 {
+  margin: 0;
+}
+.sending-domain p {
+  margin: 0;
+}
+.sending-domain-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+.sending-domain-add > * {
+  margin: 0;
+}
+.sending-domain-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.sending-domain-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font: 600 12px/18px var(--font-ui);
+  color: var(--st-viewed-ink);
+  background: var(--st-viewed-soft);
+}
+.sending-domain-status[data-status="verified"] {
+  color: var(--st-won-ink);
+  background: var(--st-won-soft);
+}
+.sending-domain-status[data-status="failed"] {
+  color: var(--st-lost-ink);
+  background: var(--st-lost-soft);
+}
+.sending-domain-status svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.sending-domain-records {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+}
+.sending-domain-records table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.sending-domain-records th {
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  font: 600 12px/18px var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--border);
+}
+.sending-domain-records td {
+  padding: var(--space-2) var(--space-3);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+.sending-domain-records tr:last-child td {
+  border-bottom: 0;
+}
+.sending-domain-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.sending-domain-value code {
+  max-inline-size: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 14px/20px var(--font-mono);
+}
+.sending-domain-copy {
+  --round-icon-size: 32px;
+  flex: none;
+}
+@media (max-width: 699px) {
+  .sending-domain-add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sending-domain-records {
+    overflow: visible;
+  }
+  .sending-domain-records thead {
+    display: none;
+  }
+  .sending-domain-records :is(table, tbody, tr, td) {
+    display: block;
+  }
+  .sending-domain-records tr {
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+  .sending-domain-records tr:last-child {
+    border-bottom: 0;
+  }
+  .sending-domain-records td {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2);
+    padding: 2px 0;
+    border: 0;
+  }
+  .sending-domain-records td::before {
+    content: attr(data-label);
+    font: 600 12px/18px var(--font-ui);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+  .sending-domain-value code {
+    max-inline-size: none;
+  }
+}
+.sending-domain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

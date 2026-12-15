@@ -60,27 +60,40 @@ it("only an owner can change the signatory; validates workspace membership and d
   settings.company_signatory!.user_id = "00000000-0000-4000-8000-000000000099";
   expect((await save()).status).toBe(400);
 });
-it("only an owner can change the verified sending domain", async () => {
+it("the settings form can't change the verified sending domain, even for an owner", async () => {
+  // Security check 2026-12, finding 1: only a domain verified through
+  // /api/sending-domain is used.
   const { repo, service, settings } = await setup();
   mocked.runtime.mockReturnValue({ repo, service });
-  mocked.staff.mockResolvedValue({
-    ...staff,
-    workspace_id: repo.workspaceId,
-    staff_role: "member",
-  });
-  settings.sending_domain = "different.test";
-  const response = await handle(
-    new Request("http://localhost/api/workspace_settings", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(settings),
-    }),
-    ["workspace_settings"],
-  );
-  expect(response.status).toBe(403);
-  expect(
-    (await repo.entities<any>("workspace_settings"))[0].sending_domain,
-  ).toBe("example.test");
+  for (const staff_role of ["member", "owner"]) {
+    mocked.staff.mockResolvedValue({
+      ...staff,
+      workspace_id: repo.workspaceId,
+      staff_role,
+    });
+    const response = await handle(
+      new Request("http://localhost/api/workspace_settings", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...settings,
+          sending_domain: "mktfresh.com",
+          sending_domain_setup: {
+            domain: "mktfresh.com",
+            resend_id: "forged",
+            status: "verified",
+            records: [],
+            checked_at: new Date().toISOString(),
+          },
+        }),
+      }),
+      ["workspace_settings"],
+    );
+    expect(response.status).toBe(201);
+    const stored = (await repo.entities<any>("workspace_settings"))[0];
+    expect(stored.sending_domain).toBe("example.test");
+    expect(stored.sending_domain_setup).toBeUndefined();
+  }
 });
 it("workspace password defaults are hashed, owner-only, redacted on reads and not replaceable by submitting a hash", async () => {
   const { repo, service, settings } = await setup();

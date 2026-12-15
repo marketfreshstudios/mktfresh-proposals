@@ -1,5 +1,11 @@
 import { syncStripeClients } from "./stripe-client-sync";
 import {
+  checkDomain,
+  removeDomain,
+  resendDomainApi,
+  startDomain,
+} from "./sending-domain";
+import {
   linkStripeSubscription,
   stripeSubscriptionOptions,
   subscriptionId,
@@ -1382,6 +1388,44 @@ async function handleRoute(
       throw new AppError(404, "Not found");
     }
     const rt = await workspaceRuntime(user.workspace_id);
+    if (path[0] === "sending-domain" && path.length <= 2) {
+      const settings = (
+        await rt.repo.entities<WorkspaceSettings>("workspace_settings")
+      )[0];
+      check(settings, "Configure Workspace first", 409);
+      if (path.length === 1 && method === "GET")
+        return json({
+          domain: settings.sending_domain ?? "",
+          setup: settings.sending_domain_setup ?? null,
+        });
+      check(
+        user.staff_role === "owner",
+        "Only a super admin can change the sending domain",
+        403,
+      );
+      check(sameOrigin(req), "Same-origin request required", 403);
+      const api = resendDomainApi();
+      const next =
+        path.length === 1 && method === "POST"
+          ? await startDomain(user.workspace_id, settings, await body(req), api)
+          : path[1] === "check" && method === "POST"
+            ? await checkDomain(settings, api)
+            : path.length === 1 && method === "DELETE"
+              ? await removeDomain(settings, api)
+              : null;
+      check(next, "Not found", 404);
+      const saved = { ...settings, ...next! };
+      if (!saved.sending_domain_setup) delete saved.sending_domain_setup;
+      await rt.repo.put("workspace_settings", saved);
+      if ((settings.sending_domain ?? "") !== saved.sending_domain)
+        await workspaceEvent(rt.repo, user, "sending_domain_changed", {
+          domain: saved.sending_domain,
+        });
+      return json({
+        domain: saved.sending_domain,
+        setup: saved.sending_domain_setup ?? null,
+      });
+    }
     if (path[0] === "account") {
       if (path.length === 1 && method === "GET")
         return json(await readStaffAccount(rt.repo, user));
@@ -2459,12 +2503,18 @@ async function handleRoute(
               "Only a super admin can change email reminder rules",
               403,
             );
-          if (entity.sending_domain !== (previous?.sending_domain ?? ""))
-            check(
-              user.staff_role === "owner",
-              "Only a super admin can change the sending domain",
-              403,
-            );
+          // Set only through the verified domain setup (sending-domain.ts),
+          // never by the settings form. Local test runs (no email provider)
+          // may still seed one directly.
+          const localTestRun =
+            process.env.APP_MODE === "local" &&
+            process.env.NODE_ENV !== "production" &&
+            !process.env.VERCEL;
+          if (!localTestRun)
+            entity.sending_domain = previous?.sending_domain ?? "";
+          if (previous?.sending_domain_setup)
+            entity.sending_domain_setup = previous.sending_domain_setup;
+          else delete entity.sending_domain_setup;
           if (
             JSON.stringify(entity.company_signatory ?? null) !==
             JSON.stringify(previous?.company_signatory ?? null)

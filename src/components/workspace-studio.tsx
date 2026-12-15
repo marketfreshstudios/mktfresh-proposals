@@ -1,5 +1,6 @@
 "use client";
 import { Switch, Select, PasswordInput } from "./form-controls";
+import { SendingDomainSetupPanel } from "./sending-domain-setup";
 import { QuickBooksPicker } from "./quickbooks-fields";
 import { useReloadGuard } from "./reload-safety";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -1248,26 +1249,7 @@ export function WorkspaceStudio({
           {text("Owner contact name", "owner")}
           {text("Contact email", "email", "email")}
         </div>
-        <Field label="Your own sending domain (optional)">
-          <input
-            value={draft.sending_domain}
-            disabled={!owner}
-            placeholder="Leave empty to send through Yeswell"
-            onChange={(e) => change({ sending_domain: e.target.value })}
-          />
-        </Field>
-        <p className="muted">
-          {draft.sending_domain
-            ? "Proposals send from this domain. It only works after it's verified with Yeswell's email provider, with SPF and DKIM records at your DNS host."
-            : "Proposals send from Yeswell's address with the sender's name and your company on them. Replies go to the sender."}{" "}
-          To send from your own domain, email hello@yeswell.co before you enter
-          it here.
-        </p>
-        {!owner && (
-          <p className="muted">
-            Only a super admin can change the sending domain.
-          </p>
-        )}
+        <SendingDomainSetupPanel owner={owner} />
         <div className="workspace-setting-row workspace-reminder-row">
           <div>
             <h3>Reply-to</h3>
