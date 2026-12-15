@@ -532,7 +532,8 @@ test("Home leads with Needs your attention, and Expiring is a compact tab", asyn
   await expect(bar).toHaveCSS("border-radius", "4px");
   await expect(bar.locator("span")).toHaveCount(3);
   await expect(bar.locator("span").first()).toHaveCSS("border-radius", "0px");
-  expect((await pipeline.boundingBox())!.y).toBeGreaterThan(
+  // Owner 15 Dec: the pipeline leads Home, above Needs your attention.
+  expect((await pipeline.boundingBox())!.y).toBeLessThan(
     (await attention.boundingBox())!.y,
   );
   await capture(page, "home-1440");
