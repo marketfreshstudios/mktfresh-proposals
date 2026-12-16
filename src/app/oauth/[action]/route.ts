@@ -14,7 +14,7 @@ import {
 import { workspaceOrigin } from "../../../lib/links";
 import { staff, cookie, equalSecret } from "../../../lib/auth";
 import { escape } from "../../../lib/content";
-import { AppError, check } from "../../../lib/model";
+import { AppError, check, clientErrorMessage } from "../../../lib/model";
 export const dynamic = "force-dynamic";
 async function handler(
   req: Request,
@@ -134,8 +134,7 @@ async function handler(
     return Response.json(
       {
         error: "invalid_request",
-        error_description:
-          e instanceof Error ? e.message : "OAuth request failed",
+        error_description: clientErrorMessage(e, "OAuth request failed"),
       },
       {
         status: e instanceof AppError ? e.status : 400,

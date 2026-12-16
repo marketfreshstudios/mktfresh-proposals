@@ -34,7 +34,12 @@ beforeEach(async () => {
   const p = await f.service.send(f.draft.id, staff);
   token = p.token!;
   id = p.id;
-  state.rt = { ...f, worker: { providers: { qbo: {} } } };
+  const { LocalStorage } = await import("../src/lib/storage");
+  state.rt = {
+    ...f,
+    storage: new LocalStorage(join(dir, "files")),
+    worker: { providers: { qbo: {} } },
+  };
   state.user = { ...staff, workspace_id: f.repo.workspaceId };
 });
 afterEach(async () => {
@@ -184,4 +189,68 @@ it("durable token-level quota returns 429 with Retry-After even for duplicate st
   expect(response.status).toBe(429);
   expect(response.headers.get("retry-after")).toBe("600");
   expect((await state.rt.repo.engagementSummary(id)).views).toBe(1);
+});
+
+it("a password-protected link's brand shows only the business look until the password is given", async () => {
+  // Security check 2026-12, finding 5.
+  const photoPath = `${state.rt.repo.workspaceId}/staff-photos/u1/${"a".repeat(64)}.png`;
+  const { hashPassword } = await import("../src/lib/content");
+  const { mutate } = await import("../src/lib/repository");
+  await mutate(state.rt.repo, id, (p) => {
+    p.password_hash = hashPassword("safe-test-password");
+    p.sender = {
+      ...(p.sender ?? {}),
+      user_id: "u1",
+      display_name: "Sam Sender",
+      email: "sam@studio.test",
+      job_title: "Founder",
+      phone: "555-0100",
+      photo_path: photoPath,
+    } as any;
+  });
+  await state.rt.storage.put(photoPath, new Uint8Array([137, 80, 78, 71]));
+  const locked = await (await req(`public/${token}/brand`)).json();
+  expect(locked.locked).toBe(true);
+  expect(locked.name).toBeTruthy();
+  expect(JSON.stringify(locked)).not.toMatch(
+    /Sam Sender|sam@studio\.test|Founder|555-0100|sender-photo/,
+  );
+  expect(locked.contact).toBeUndefined();
+  // The photo needs the key that only comes with the unlocked proposal.
+  expect((await req(`public/${token}/brand/sender-photo`)).status).toBe(404);
+  const open = await (
+    await req(`public/${token}/brand`, undefined, {
+      "x-proposal-password": "safe-test-password",
+    })
+  ).json();
+  expect(open.contact).toMatchObject({
+    name: "Sam Sender",
+    email: "sam@studio.test",
+    job_title: "Founder",
+  });
+  const proposal = await (
+    await req(`public/${token}`, undefined, {
+      "x-proposal-password": "safe-test-password",
+    })
+  ).json();
+  expect(proposal.contact).toMatchObject({
+    name: "Sam Sender",
+    job_title: "Founder",
+  });
+  expect(proposal.contact.photo_url).toMatch(
+    new RegExp(`/api/public/${token}/brand/sender-photo\\?key=[0-9a-f]{32}$`),
+  );
+  const photo = (key: string) =>
+    handle(
+      new Request(
+        `https://app.example.test/api/public/${token}/brand/sender-photo?key=${key}`,
+      ),
+      ["public", token, "brand", "sender-photo"],
+    ).then((r) => r.status);
+  expect(await photo("0".repeat(32))).toBe(404);
+  const key = new URL(
+    proposal.contact.photo_url,
+    "https://app.example.test",
+  ).searchParams.get("key")!;
+  expect(await photo(key)).toBe(200);
 });

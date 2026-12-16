@@ -61,6 +61,11 @@ export function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   return salt + ":" + scryptSync(password, salt, 32).toString("hex");
 }
+/** Key for a password-protected proposal's sender photo: only someone who
+ * has passed the password (and so received the public payload) has it. */
+export function senderPhotoKey(token: string, passwordHash: string) {
+  return sha256(`sender-photo:${token}:${passwordHash}`).slice(0, 32);
+}
 export function passwordMatches(password: string, hash: string) {
   if (password.length > 200) return false;
   const [salt, key] = hash.split(":");

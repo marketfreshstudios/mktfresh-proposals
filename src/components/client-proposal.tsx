@@ -339,8 +339,8 @@ function NewClientFlow({
   const contact = {
     ...(p?.contact ?? brand.contact ?? { name: "", email: brand.email }),
     phone: brand.contact?.phone ?? p?.company.phone ?? brand.phone,
-    job_title: brand.contact?.job_title,
-    photo_url: brand.contact?.photo_url,
+    job_title: p?.contact?.job_title ?? brand.contact?.job_title,
+    photo_url: p?.contact?.photo_url ?? brand.contact?.photo_url,
   };
   const engagement = useClientEngagement(
     p,
