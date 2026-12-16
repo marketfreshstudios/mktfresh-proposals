@@ -4,12 +4,18 @@ import { useEffect, useState } from "react";
 import type { SendingDomainSetup } from "../lib/sending-domain-schema";
 import { api, post, Banner, Button, Field } from "./ui";
 
-type State = { domain: string; setup: SendingDomainSetup | null };
+type State = {
+  domain: string;
+  setup: SendingDomainSetup | null;
+  /** Whether the plan covers an own domain. */
+  allowed?: boolean;
+};
 
 const statusLabel = {
   verified: "Verified",
   waiting: "Waiting for DNS",
   failed: "Check failed",
+  paused: "Not on your plan",
 } as const;
 
 function CopyValue({ value, label }: { value: string; label: string }) {
@@ -73,7 +79,16 @@ export function SendingDomainSetupPanel({ owner }: { owner: boolean }) {
     ) : null;
 
   const setup = state.setup;
-  const status = setup?.status ?? (state.domain ? "verified" : null);
+  const allowed = state.allowed !== false;
+  const verified = setup?.status ?? (state.domain ? "verified" : null);
+  // A verified domain the plan no longer covers keeps its setup but isn't used.
+  const status =
+    verified === "verified" && !allowed && !state.domain ? "paused" : verified;
+  const billingLink = owner && (
+    <a className="btn" href="/billing">
+      Go to Billing
+    </a>
+  );
   const domain = setup?.domain ?? state.domain;
   return (
     <section className="sending-domain" aria-labelledby="sending-domain-title">
@@ -87,34 +102,44 @@ export function SendingDomainSetupPanel({ owner }: { owner: boolean }) {
         <>
           <p className="muted">
             Proposals send from Yeswell&rsquo;s address with the sender&rsquo;s
-            name and your company on them. Replies go to the sender. To send
-            from your own domain, add it here and copy the records it shows to
-            your DNS host.
+            name and your company on them. Replies go to the sender.
+            {allowed &&
+              " To send from your own domain, add it here and copy the records it shows to your DNS host."}
           </p>
-          {owner && (
-            <form
-              className="sending-domain-add"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void run("add");
-              }}
-            >
-              <Field label="Domain">
-                <input
-                  value={input}
-                  required
-                  maxLength={253}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder="yourstudio.com"
-                  onChange={(e) => setInput(e.target.value)}
-                />
-              </Field>
-              <Button type="submit" busy={busy === "add"}>
-                Add domain
-              </Button>
-            </form>
+          {!allowed ? (
+            <>
+              <p className="muted">
+                Your plan doesn&rsquo;t include your own domain. Add it in
+                Billing to use one.
+              </p>
+              {billingLink}
+            </>
+          ) : (
+            owner && (
+              <form
+                className="sending-domain-add"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run("add");
+                }}
+              >
+                <Field label="Domain">
+                  <input
+                    value={input}
+                    required
+                    maxLength={253}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="yourstudio.com"
+                    onChange={(e) => setInput(e.target.value)}
+                  />
+                </Field>
+                <Button type="submit" busy={busy === "add"}>
+                  Add domain
+                </Button>
+              </form>
+            )
           )}
         </>
       ) : (
@@ -127,11 +152,13 @@ export function SendingDomainSetupPanel({ owner }: { owner: boolean }) {
             </span>
           </div>
           <p className="muted">
-            {status === "verified"
-              ? "Proposals send from this domain."
-              : status === "failed"
-                ? "The records didn't match. Check them at your DNS host, then check again. Proposals send through Yeswell until the domain is verified."
-                : "Add these records at your DNS host, then check. DNS changes can take a few hours. Proposals send through Yeswell until the domain is verified."}
+            {status === "paused"
+              ? "Your plan doesn't include your own domain, so proposals send through Yeswell. Add it in Billing to switch this domain back on. Your DNS records stay as they are."
+              : status === "verified"
+                ? "Proposals send from this domain."
+                : status === "failed"
+                  ? "The records didn't match. Check them at your DNS host, then check again. Proposals send through Yeswell until the domain is verified."
+                  : "Add these records at your DNS host, then check. DNS changes can take a few hours. Proposals send through Yeswell until the domain is verified."}
           </p>
           {setup && setup.status !== "verified" && (
             <div className="sending-domain-records">
@@ -185,6 +212,7 @@ export function SendingDomainSetupPanel({ owner }: { owner: boolean }) {
           )}
           {owner && (
             <div className="sending-domain-actions">
+              {status === "paused" && billingLink}
               {setup && setup.status !== "verified" && (
                 <Button busy={busy === "check"} onClick={() => run("check")}>
                   Check now

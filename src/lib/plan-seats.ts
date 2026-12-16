@@ -6,7 +6,11 @@ export const TRIAL_SEATS = 5;
 export type SeatRow = {
   plan_status: string;
   stripe_subscription_id: string | null;
-  subscription: { people?: number | null; plan?: string | null } | null;
+  subscription: {
+    people?: number | null;
+    plan?: string | null;
+    domain?: boolean | null;
+  } | null;
 };
 /** How many people the plan covers; null means no limit (not billed). */
 export function seatLimit(row: SeatRow): number | null {
@@ -50,4 +54,28 @@ export async function assertSeatAvailable(
   const limit = await workspaceSeatLimit(workspaceId);
   if (limit !== null && seatsInUse(people) >= limit)
     throw new SeatLimitReached(limit);
+}
+
+/**
+ * Whether the plan covers the workspace's own email domain (owner, 16 Dec):
+ * trials and workspaces that aren't billed may use it; a subscription needs
+ * the domain add-on, which Agency includes.
+ */
+export function domainAllowed(row: SeatRow) {
+  if (row.plan_status === "trial") return true;
+  if (!row.stripe_subscription_id) return true;
+  return row.subscription?.domain === true;
+}
+
+export async function workspaceDomainAllowed(workspaceId: string) {
+  // Local runs and tests: LOCAL_DOMAIN_ALLOWED=false previews a plan without it.
+  if (process.env.APP_MODE === "local" || !process.env.SUPABASE_URL)
+    return process.env.LOCAL_DOMAIN_ALLOWED !== "false";
+  const { data, error } = await supabase()
+    .from("workspaces")
+    .select("plan_status,stripe_subscription_id,subscription")
+    .eq("id", workspaceId)
+    .single();
+  if (error) throw new AppError(503, "Workspace plan is unavailable");
+  return domainAllowed(data as SeatRow);
 }

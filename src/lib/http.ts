@@ -1,5 +1,6 @@
 import { syncStripeClients } from "./stripe-client-sync";
 import {
+  applyPlan,
   checkDomain,
   removeDomain,
   resendDomainApi,
@@ -86,7 +87,7 @@ import {
   savedBlockViews,
   validateSavedBlock,
 } from "./saved-blocks";
-import type { Proposal, SavedBlock } from "./model";
+import type { Actor, Proposal, SavedBlock } from "./model";
 import {
   EDITOR_DOC_KINDS,
   lockLive,
@@ -265,7 +266,12 @@ import { sendTrialEmails } from "./plan-email";
 import { deleteClosedWorkspaces } from "./workspace-deletion";
 import { closeAbandonedWorkspaces } from "./workspace-closing";
 import { earlyAccessBody, receiveEarlyAccess } from "./early-access";
-import { SeatLimitReached, seatsInUse, workspaceSeatLimit } from "./plan-seats";
+import {
+  SeatLimitReached,
+  seatsInUse,
+  workspaceDomainAllowed,
+  workspaceSeatLimit,
+} from "./plan-seats";
 import {
   SelectionSchema,
   addSeat,
@@ -363,6 +369,32 @@ async function workspaceDefaults(
     qbo_custom_item_ref: null,
     collection_method: "charge_automatically",
   });
+}
+
+/** Saves a sending-domain change and records it when the domain in use changes. */
+async function saveSendingDomain(
+  repo: Repository,
+  actor: Actor | null,
+  settings: WorkspaceSettings,
+  next: Partial<WorkspaceSettings>,
+) {
+  const saved = { ...settings, ...next };
+  if (!saved.sending_domain_setup) delete saved.sending_domain_setup;
+  const changed =
+    (settings.sending_domain ?? "") !== (saved.sending_domain ?? "");
+  const setupChanged =
+    JSON.stringify(settings.sending_domain_setup ?? null) !==
+    JSON.stringify(saved.sending_domain_setup ?? null);
+  if (!changed && !setupChanged) return settings;
+  await repo.put("workspace_settings", saved);
+  if (changed)
+    await workspaceEvent(
+      repo,
+      actor ?? { actor: "system", ip: "", user_agent: "" },
+      "sending_domain_changed",
+      { domain: saved.sending_domain },
+    );
+  return saved;
 }
 
 export async function handle(
@@ -664,17 +696,40 @@ async function handleRoute(
     if (path.join("/") === "billing/webhook" && method === "POST") {
       const raw = await req.text();
       check(Buffer.byteLength(raw) < 2000000, "Request too large", 413);
-      return json(
-        await handleBillingWebhook(
-          raw,
-          req.headers.get("stripe-signature") ?? "",
-          {
-            stripe: yeswellStripe(),
-            store: databaseBillingStore(),
-            mail: billingMailer(),
-          },
-        ),
+      const result = await handleBillingWebhook(
+        raw,
+        req.headers.get("stripe-signature") ?? "",
+        {
+          stripe: yeswellStripe(),
+          store: databaseBillingStore(),
+          mail: billingMailer(),
+        },
       );
+      if (result.workspace) {
+        // The own-domain add-on may have been added or dropped.
+        const repo = (await workspaceRuntime(result.workspace)).repo;
+        const settings = (
+          await repo.entities<WorkspaceSettings>("workspace_settings")
+        )[0];
+        if (settings)
+          await saveSendingDomain(
+            repo,
+            null,
+            settings,
+            applyPlan(
+              result.workspace,
+              settings,
+              await workspaceDomainAllowed(result.workspace),
+            ),
+          );
+      }
+      return json({
+        received: result.received,
+        ...("ignored" in result ? { ignored: result.ignored } : {}),
+        ...("workspace_status" in result
+          ? { workspace_status: result.workspace_status }
+          : {}),
+      });
     }
     if (path[0] === "webhooks" && path[1] === "stripe" && method === "POST") {
       const isConnect = path[2] === "connect";
@@ -1418,37 +1473,51 @@ async function handleRoute(
         await rt.repo.entities<WorkspaceSettings>("workspace_settings")
       )[0];
       check(settings, "Configure Workspace first", 409);
+      const allowed = await workspaceDomainAllowed(user.workspace_id);
+      const legacy =
+        user.workspace_id === LOCAL_WORKSPACE_ID &&
+        !settings.sending_domain_setup &&
+        !!settings.sending_domain;
+      let next: Partial<WorkspaceSettings> | null;
       if (path.length === 1 && method === "GET")
-        return json({
-          domain: settings.sending_domain ?? "",
-          setup: settings.sending_domain_setup ?? null,
-        });
-      check(
-        user.staff_role === "owner",
-        "Only a super admin can change the sending domain",
-        403,
-      );
-      check(sameOrigin(req), "Same-origin request required", 403);
-      const api = resendDomainApi();
-      const next =
-        path.length === 1 && method === "POST"
-          ? await startDomain(user.workspace_id, settings, await body(req), api)
-          : path[1] === "check" && method === "POST"
-            ? await checkDomain(settings, api)
-            : path.length === 1 && method === "DELETE"
-              ? await removeDomain(settings, api)
-              : null;
-      check(next, "Not found", 404);
-      const saved = { ...settings, ...next! };
-      if (!saved.sending_domain_setup) delete saved.sending_domain_setup;
-      await rt.repo.put("workspace_settings", saved);
-      if ((settings.sending_domain ?? "") !== saved.sending_domain)
-        await workspaceEvent(rt.repo, user, "sending_domain_changed", {
-          domain: saved.sending_domain,
-        });
+        // Also catches up on a plan change the billing webhook missed.
+        next = applyPlan(user.workspace_id, settings, allowed);
+      else {
+        check(
+          user.staff_role === "owner",
+          "Only a super admin can change the sending domain",
+          403,
+        );
+        check(sameOrigin(req), "Same-origin request required", 403);
+        const api = resendDomainApi();
+        if (path.length === 1 && method === "POST")
+          check(
+            allowed || legacy,
+            "Your plan doesn't include your own domain. Add it in Billing first.",
+            402,
+          );
+        next =
+          path.length === 1 && method === "POST"
+            ? await startDomain(
+                user.workspace_id,
+                settings,
+                await body(req),
+                api,
+                allowed,
+              )
+            : path[1] === "check" && method === "POST"
+              ? await checkDomain(settings, api, allowed)
+              : path.length === 1 && method === "DELETE"
+                ? await removeDomain(settings, api)
+                : null;
+        check(next, "Not found", 404);
+      }
+      const saved = await saveSendingDomain(rt.repo, user, settings, next!);
       return json({
-        domain: saved.sending_domain,
+        domain: saved.sending_domain ?? "",
         setup: saved.sending_domain_setup ?? null,
+        // Whether the plan covers it; the platform's own legacy domain always does.
+        allowed: allowed || legacy,
       });
     }
     if (path[0] === "account") {

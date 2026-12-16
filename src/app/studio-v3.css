@@ -2702,6 +2702,9 @@
 .sending-domain p {
   margin: 0;
 }
+.sending-domain > .btn {
+  justify-self: start;
+}
 .sending-domain-add {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2731,6 +2734,10 @@
 .sending-domain-status[data-status="verified"] {
   color: var(--st-won-ink);
   background: var(--st-won-soft);
+}
+.sending-domain-status[data-status="paused"] {
+  color: var(--ink-muted);
+  background: var(--segment);
 }
 .sending-domain-status[data-status="failed"] {
   color: var(--st-lost-ink);
