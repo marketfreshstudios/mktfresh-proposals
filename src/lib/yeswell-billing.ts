@@ -551,7 +551,11 @@ export async function handleBillingWebhook(
         .catch(() => console.error("Unable to send a payment-failed email"));
     }
   }
-  return { received: true, workspace_status: synced.status };
+  return {
+    received: true,
+    workspace: synced.workspace,
+    workspace_status: synced.status,
+  };
 }
 
 export function billingMailer() {

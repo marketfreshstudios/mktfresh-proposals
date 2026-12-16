@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   DomainTaken,
+  applyPlan,
   checkDomain,
   isPlatformDomain,
   removeDomain,
@@ -178,5 +179,69 @@ describe("own sending domain", () => {
       api,
     ).catch((x) => x);
     expect(e.message).toBe("This domain is already set up.");
+  });
+});
+
+describe("own domain and the plan (owner, 16 Dec)", () => {
+  it("trials and unbilled workspaces may use it; a subscription needs the add-on, Agency includes it", async () => {
+    const { domainAllowed } = await import("../src/lib/plan-seats");
+    const row = (over: object) => ({
+      plan_status: "active",
+      stripe_subscription_id: "sub_1",
+      subscription: null,
+      ...over,
+    });
+    expect(domainAllowed(row({ plan_status: "trial" }))).toBe(true);
+    expect(domainAllowed(row({ stripe_subscription_id: null }))).toBe(true);
+    expect(
+      domainAllowed(row({ subscription: { plan: "studio", domain: false } })),
+    ).toBe(false);
+    expect(
+      domainAllowed(row({ subscription: { plan: "studio", domain: true } })),
+    ).toBe(true);
+    // subscriptionDetails sets domain for Agency.
+    const { subscriptionDetails } = await import("../src/lib/yeswell-billing");
+    const agency = subscriptionDetails({
+      id: "sub_1",
+      customer: "cus_1",
+      status: "active",
+      cancel_at_period_end: false,
+      items: {
+        data: [
+          {
+            price: { lookup_key: "yeswell_agency_monthly", id: "p" },
+            quantity: 1,
+          },
+        ],
+      },
+    } as any);
+    expect(domainAllowed(row({ subscription: agency }))).toBe(true);
+  });
+
+  it("a lapsed add-on keeps the setup and falls back to Yeswell; adding it back switches the domain on", async () => {
+    const { api, domains } = fakeApi([]);
+    const started = await startDomain(
+      OTHER,
+      { sending_domain: "" },
+      { domain: "a.studio" },
+      api,
+    );
+    domains.get("id-a.studio")!.status = "verified";
+    const live = await checkDomain(started, api);
+    expect(live.sending_domain).toBe("a.studio");
+    const lapsed = applyPlan(OTHER, live, false);
+    expect(lapsed.sending_domain).toBe("");
+    expect(
+      "sending_domain_setup" in lapsed && lapsed.sending_domain_setup,
+    ).toEqual(live.sending_domain_setup);
+    expect(applyPlan(OTHER, lapsed, true).sending_domain).toBe("a.studio");
+    // Verified while the plan doesn't cover it: not used.
+    expect((await checkDomain(lapsed, api, false)).sending_domain).toBe("");
+  });
+
+  it("the platform workspace's legacy domain is unaffected by plans", () => {
+    expect(
+      applyPlan(LOCAL_WORKSPACE_ID, { sending_domain: "legacy.test" }, false),
+    ).toEqual({ sending_domain: "legacy.test" });
   });
 });

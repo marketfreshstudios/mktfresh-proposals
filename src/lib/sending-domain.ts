@@ -97,12 +97,32 @@ type Settings = Pick<
   "sending_domain" | "sending_domain_setup"
 >;
 
-/** What the settings should hold after a check: the domain only once verified. */
-function apply(settings: Settings, setup: SendingDomainSetup | undefined) {
+/**
+ * What the settings should hold: the domain only once verified and only while
+ * the plan covers it. A lapsed plan keeps the setup, so adding the plan back
+ * switches the domain on again without new DNS work.
+ */
+function apply(
+  settings: Settings,
+  setup: SendingDomainSetup | undefined,
+  allowed: boolean,
+) {
   return {
     sending_domain_setup: setup,
-    sending_domain: setup?.status === "verified" ? setup.domain : "",
+    sending_domain: allowed && setup?.status === "verified" ? setup.domain : "",
   };
+}
+
+/** Re-applies the plan rule after the plan changes (billing webhook). */
+export function applyPlan(
+  workspaceId: string,
+  settings: Settings,
+  allowed: boolean,
+) {
+  // The platform's own domain predates verification and isn't billed.
+  if (legacyDomain(workspaceId, settings))
+    return { sending_domain: settings.sending_domain };
+  return apply(settings, settings.sending_domain_setup, allowed);
 }
 
 /**
@@ -119,6 +139,7 @@ export async function startDomain(
   settings: Settings,
   raw: unknown,
   api: DomainApi,
+  allowed = true,
 ) {
   const { domain } = DomainInputSchema.parse(raw);
   check(
@@ -127,7 +148,7 @@ export async function startDomain(
     400,
   );
   const current = settings.sending_domain_setup;
-  if (current?.domain === domain) return checkDomain(settings, api);
+  if (current?.domain === domain) return checkDomain(settings, api, allowed);
   check(
     !(
       legacyDomain(workspaceId, settings) && settings.sending_domain === domain
@@ -148,23 +169,28 @@ export async function startDomain(
   }
   // Only after the new one is in place: drop the old request.
   if (current) await api.remove(current.resend_id).catch(() => {});
-  return apply(settings, setupFrom(created));
+  return apply(settings, setupFrom(created), allowed);
 }
 
-export async function checkDomain(settings: Settings, api: DomainApi) {
+export async function checkDomain(
+  settings: Settings,
+  api: DomainApi,
+  allowed = true,
+) {
   const setup = settings.sending_domain_setup;
   check(setup, "Add a domain first.", 409);
   await api.verify(setup!.resend_id).catch(() => {});
   const found = await api.get(setup!.resend_id);
   // Removed from the account by someone else: start over.
-  if (!found || found.name !== setup!.domain) return apply(settings, undefined);
-  return apply(settings, setupFrom(found));
+  if (!found || found.name !== setup!.domain)
+    return apply(settings, undefined, allowed);
+  return apply(settings, setupFrom(found), allowed);
 }
 
 export async function removeDomain(settings: Settings, api: DomainApi) {
   const setup = settings.sending_domain_setup;
   if (setup) await api.remove(setup.resend_id);
-  return apply(settings, undefined);
+  return apply(settings, undefined, false);
 }
 
 /** The Resend Domains API. Managing domains needs a full-access key. */

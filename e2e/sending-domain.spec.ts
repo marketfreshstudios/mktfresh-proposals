@@ -106,3 +106,48 @@ test("Email sending: own domain is used only once verified", async ({
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
 });
+
+test("Email sending: a plan without the own-domain add-on falls back to Yeswell", async ({
+  page,
+}) => {
+  await emailEditorFixture(page);
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 1000 });
+    let state: unknown = {
+      domain: "",
+      setup: setup("verified"),
+      allowed: false,
+    };
+    await page.route("**/api/sending-domain**", (route) =>
+      route.fulfill({ json: state }),
+    );
+    await page.goto("/studio/workspace?view=email-sending");
+    const panel = page.locator(".sending-domain");
+    await expect(panel.getByText("Not on your plan")).toBeVisible();
+    await expect(
+      panel.getByText(/proposals send through Yeswell/),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("link", { name: "Go to Billing" }),
+    ).toHaveAttribute("href", "/billing");
+    await expect(panel.getByRole("table")).toHaveCount(0);
+    expect(
+      (await new AxeBuilder({ page }).include(".sending-domain").analyze())
+        .violations,
+    ).toEqual([]);
+    await shot(page, `paused-${width}`);
+    state = { domain: "", setup: null, allowed: false };
+    await page.goto("/studio/workspace?view=email-sending");
+    await expect(
+      panel.getByText(/Your plan doesn’t include your own domain/),
+    ).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Add domain" })).toHaveCount(
+      0,
+    );
+    await expect(
+      panel.getByRole("link", { name: "Go to Billing" }),
+    ).toBeVisible();
+    await shot(page, `not-on-plan-${width}`);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});
