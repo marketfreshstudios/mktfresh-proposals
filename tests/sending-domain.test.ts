@@ -231,7 +231,9 @@ describe("own domain and the plan (owner, 16 Dec)", () => {
     expect(live.sending_domain).toBe("a.studio");
     const lapsed = applyPlan(OTHER, live, false);
     expect(lapsed.sending_domain).toBe("");
-    expect(lapsed.sending_domain_setup).toEqual(live.sending_domain_setup);
+    expect(
+      "sending_domain_setup" in lapsed && lapsed.sending_domain_setup,
+    ).toEqual(live.sending_domain_setup);
     expect(applyPlan(OTHER, lapsed, true).sending_domain).toBe("a.studio");
     // Verified while the plan doesn't cover it: not used.
     expect((await checkDomain(lapsed, api, false)).sending_domain).toBe("");
