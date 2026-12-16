@@ -62,7 +62,12 @@ export type QuestionThread = {
   section?: { key: string; label: string };
   block_id?: string;
   excerpt?: string;
-  contact: { name: string; email: string };
+  contact: {
+    name: string;
+    email: string;
+    job_title?: string;
+    photo_url?: string;
+  };
   question: string;
   replies: {
     id: string;

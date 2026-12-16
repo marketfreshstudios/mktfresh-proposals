@@ -241,7 +241,13 @@ import {
   type Repository,
   type EntityTable,
 } from "./repository";
-import { CONSENT, hashPassword, sha256 } from "./content";
+import {
+  CONSENT,
+  hashPassword,
+  passwordMatches,
+  senderPhotoKey,
+  sha256,
+} from "./content";
 import {
   rememberWorkspaceCookie,
   requestHost,
@@ -767,12 +773,23 @@ async function handleRoute(
         const p = await rt.repo.byToken(token);
         check(p, "Not found", 404);
         const settings = p.workspace_settings;
+        // Security check 2026-12, finding 5: a password-protected link shows
+        // only the business name and look until the password is accepted.
+        const locked =
+          !!p.password_hash && !passwordMatches(password, p.password_hash);
         if (path[3] === "sender-photo") {
           check(
             p.sender?.photo_path && p.sender.user_id,
             "Photo unavailable",
             404,
           );
+          if (locked)
+            check(
+              new URL(req.url).searchParams.get("key") ===
+                senderPhotoKey(token, p.password_hash!),
+              "Photo unavailable",
+              404,
+            );
           return new Response(
             Buffer.from(
               await readStaffPhoto(
@@ -823,13 +840,23 @@ async function handleRoute(
           (["sent", "viewed"].includes(p.status) &&
             !!expiry &&
             Date.parse(expiry) <= Date.now());
-        return json({
+        const ended =
+          p.status === "declined" ? "declined" : expired ? "expired" : null;
+        const look = {
           logo_icon: workspaceBrand?.logo_icon
             ? sha256(workspaceBrand.logo_icon.path).slice(0, 16)
             : null,
           show_powered_by: workspaceBrand?.show_powered_by !== false,
           name: workspaceBusinessName(settings) || "Proposal",
-
+          timezone: settings?.timezone,
+          proposal_fonts: settings?.proposal_fonts,
+          ended,
+          logo: settings?.logo ?? null,
+          accent_colour: settings?.accent_colour ?? "#245547",
+        };
+        if (locked) return json({ ...look, email: "", locked: true });
+        return json({
+          ...look,
           contact: {
             name: p.sender?.display_name ?? settings?.owner ?? "",
             email: p.sender?.email ?? settings?.email ?? "",
@@ -843,14 +870,8 @@ async function handleRoute(
               : undefined,
           },
           ...(expired ? { valid_until: expiry } : {}),
-          timezone: settings?.timezone,
-          proposal_fonts: settings?.proposal_fonts,
-          ended:
-            p.status === "declined" ? "declined" : expired ? "expired" : null,
           email: settings?.email ?? "",
           phone: settings?.phone,
-          logo: settings?.logo ?? null,
-          accent_colour: settings?.accent_colour ?? "#245547",
         });
       }
       if (method === "GET" && action === "fonts") {
@@ -2505,6 +2526,14 @@ async function handleRoute(
             check(
               user.staff_role === "owner",
               "Only a super admin can change email reminder rules",
+              403,
+            );
+          // The writing style goes to every teammate's AI assistant, so only
+          // an owner may change it (security check 2026-12, finding 4).
+          if ((entity.writing_style ?? "") !== (previous?.writing_style ?? ""))
+            check(
+              user.staff_role === "owner",
+              "Only a super admin can change the writing style",
               403,
             );
           // Set only through the verified domain setup (sending-domain.ts),

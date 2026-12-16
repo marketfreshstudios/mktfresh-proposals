@@ -1400,6 +1400,7 @@ export function WorkspaceStudio({
         text={styleText}
         setText={setStyleText}
         onSave={(value) => change({ writing_style: value }, true)}
+        owner={owner}
       />
     ),
   };
@@ -1633,11 +1634,13 @@ function WritingStyleCard({
   text: edited,
   setText,
   onSave,
+  owner,
 }: {
   saved: string;
   text: string | undefined;
   setText: (value: string) => void;
   onSave: (value: string) => void;
+  owner: boolean;
 }) {
   const text = edited ?? (saved.trim() ? saved : DEFAULT_WRITING_STYLE);
   const normalized =
@@ -1657,36 +1660,44 @@ function WritingStyleCard({
           rows={16}
           maxLength={WRITING_STYLE_LIMIT}
           value={text}
+          readOnly={!owner}
           onChange={(e) => setText(e.target.value)}
         />
       </Field>
+      {!owner && (
+        <p className="muted">
+          Only a super admin can change the writing style.
+        </p>
+      )}
       <p className="muted">
         {normalized
           ? "Your own rules."
           : "Yeswell's starting rules. Edit them to match how you write."}
       </p>
-      <div className="writing-style-actions">
-        <Button
-          variant="primary"
-          className="studio-primary"
-          disabled={!dirty}
-          onClick={() => onSave(normalized)}
-        >
-          Save
-        </Button>
-        {normalized && (
-          <Button onClick={() => setText(DEFAULT_WRITING_STYLE)}>
-            Reset to default
+      {owner && (
+        <div className="writing-style-actions">
+          <Button
+            variant="primary"
+            className="studio-primary"
+            disabled={!dirty}
+            onClick={() => onSave(normalized)}
+          >
+            Save
           </Button>
-        )}
-        <span role="status" className="muted">
-          {dirty
-            ? "Unsaved changes"
-            : status === "Saved" || !status
-              ? ""
-              : status}
-        </span>
-      </div>
+          {normalized && (
+            <Button onClick={() => setText(DEFAULT_WRITING_STYLE)}>
+              Reset to default
+            </Button>
+          )}
+          <span role="status" className="muted">
+            {dirty
+              ? "Unsaved changes"
+              : status === "Saved" || !status
+                ? ""
+                : status}
+          </span>
+        </div>
+      )}
     </>
   );
 }

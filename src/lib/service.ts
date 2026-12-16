@@ -113,6 +113,7 @@ import {
   totals,
   variables,
   versionHash,
+  senderPhotoKey,
 } from "./content";
 import { mutate, type Repository } from "./repository";
 import { workspaceBusinessName, workspaceLegalName } from "./business-details";
@@ -1618,6 +1619,17 @@ export function publicResult(
     contact: {
       name: p.sender?.display_name ?? p.workspace_settings?.owner ?? "",
       email: p.sender?.email ?? p.workspace_settings?.email ?? "",
+      // A password-protected link's brand route hides these until the
+      // password is accepted, so they come with the proposal itself.
+      job_title: p.sender?.job_title,
+      photo_url:
+        p.sender?.photo_path && p.token
+          ? `/api/public/${p.token}/brand/sender-photo${
+              p.password_hash
+                ? `?key=${senderPhotoKey(p.token, p.password_hash)}`
+                : ""
+            }`
+          : undefined,
     },
     title: p.title,
     status: p.status,

@@ -32,16 +32,16 @@ import sys, json, getpass, urllib.request, urllib.parse, urllib.error
 # ============================================================
 # FILL THIS IN  ---------------------------------------------
 # ============================================================
-CLIENT_NAME   = "Carolina Dock Construction"
-CLIENT_EMAIL  = "skiwylie@gmail.com"
-CONTACT_NAME  = "Julia Todd"   # the person; CLIENT_NAME is the business
+CLIENT_NAME   = "Example Client Co"
+CLIENT_EMAIL  = "client@example.com"
+CONTACT_NAME  = "Alex Example"   # the person; CLIENT_NAME is the business
 
-KICKOFF       = 1125.00      # design & build deposit - BILLED IN QUICKBOOKS,
+KICKOFF       = 1000.00      # design & build deposit - BILLED IN QUICKBOOKS,
                             # not charged by this script. Recorded because it
                             # comes off the buyout price.
-FULL_PRICE    = 3750.00     # what the site would cost outright (Own It Now)
+FULL_PRICE    = 3000.00     # what the site would cost outright (Own It Now)
 
-PAGES         = 9           # for the record only
+PAGES         = 5           # for the record only
 SUCCESS_URL   = "https://mktfresh.com/welcome/"
 CANCEL_URL    = "https://mktfresh.com/"
 # ============================================================

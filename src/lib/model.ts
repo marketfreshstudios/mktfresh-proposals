@@ -485,6 +485,21 @@ export class AppError extends Error {
     super(message);
   }
 }
+/**
+ * The message an outside client (AI connector, OAuth) may see: our own
+ * messages and input checks, never internal errors such as database or type
+ * errors (security check 2026-12, finding 7). Internal errors are logged.
+ */
+export function clientErrorMessage(e: unknown, fallback: string) {
+  if (e instanceof AppError) return e.message;
+  if (e instanceof z.ZodError)
+    return e.issues
+      .slice(0, 5)
+      .map((i) => (i.path.length ? `${i.path.join(".")}: ` : "") + i.message)
+      .join("; ");
+  console.error(e);
+  return fallback;
+}
 export function check(
   condition: unknown,
   message: string,
