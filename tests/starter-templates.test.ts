@@ -249,9 +249,9 @@ it("workspace creation trigger seeds seven; backfill is idempotent, atomic and p
     expect(rows.rows.every((r) => r.data.default_items?.length === 0)).toBe(
       true,
     );
-    const reference = starterTemplates(
-      "00000000-0000-4000-8000-000000000000",
-    ).map((t) => preTermsMoveStarter(preAmericanEnglishStarter(t)));
+    const reference = starterTemplates("00000000-0000-4000-8000-000000000000", {
+      ownWording: true,
+    }).map((t) => preTermsMoveStarter(preAmericanEnglishStarter(t)));
     expect(rows.rows.map(({ data: { id, ...t } }) => t)).toEqual(
       reference.map(({ id, ...t }) => t),
     );

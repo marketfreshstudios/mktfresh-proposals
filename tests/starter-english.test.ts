@@ -80,7 +80,9 @@ it("American default copy matches the hosted trigger; exact unedited starters up
     expect(current.map(({ id, ...t }) => t)).toEqual(
       JSON.parse(
         JSON.stringify(
-          starterTemplates("00000000-0000-4000-8000-000000000000")
+          starterTemplates("00000000-0000-4000-8000-000000000000", {
+            ownWording: true,
+          })
             .map(preTermsMoveStarter)
             .map(({ id, ...t }) => ({
               ...t,
