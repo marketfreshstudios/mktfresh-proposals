@@ -77,10 +77,29 @@ export function starterCatalogProducts(number: number, catalog: Item[]) {
 }
 export function starterTemplates(
   workspace: string,
-  options: { marketfresh?: boolean; catalog?: Item[] } = {},
+  options: {
+    marketfresh?: boolean;
+    catalog?: Item[];
+    /** The original starter wording (before the generic copy, 16 Dec). */
+    ownWording?: boolean;
+  } = {},
 ): Template[] {
   return starterOrder.map((number, order) => {
-    const source = copy.templates.find((t) => t.number === number)!;
+    const found = copy.templates.find((t) => t.number === number)!;
+    // The platform's own workspace keeps its own wording (its payment-plan
+    // offer and plan names); every other workspace gets the generic copy.
+    const own =
+      options.marketfresh || options.ownWording
+        ? (found as {
+            marketfresh_markdown?: string;
+            marketfresh_description?: string;
+          })
+        : {};
+    const source = {
+      ...found,
+      markdown: own.marketfresh_markdown ?? found.markdown,
+      description: own.marketfresh_description ?? found.description,
+    };
     const products = options.marketfresh
       ? starterCatalogProducts(number, options.catalog ?? [])
       : [];
