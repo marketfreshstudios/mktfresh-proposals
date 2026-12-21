@@ -65,6 +65,9 @@ export function eventLabel(
     unarchived: "Proposal restored from archive",
     updated_after_send: "Proposal updated after sending",
     reopened: "Proposal reopened",
+    expiry_changed:
+      (e.metadata.valid_until ? "Expiry date changed" : "Expiry date removed") +
+      (e.metadata.reopened ? " | link reopened" : ""),
     manual_invoice_recorded: "Manual invoice recorded",
     invoice_created: "Invoice created",
     qbo_manual_invoicing_chosen: "Manual invoicing chosen",
