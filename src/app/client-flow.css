@@ -1340,3 +1340,14 @@ label.flow-quote-line {
   flex: none;
   accent-color: var(--accent);
 }
+/* A team member opened the client link while signed in. */
+.flow-team-view {
+  grid-column: 1 / -1;
+  margin-bottom: 24px;
+}
+.client-flow .flow-team-view .banner {
+  margin: 0;
+}
+.client-flow .flow-team-view .btn {
+  text-decoration: none;
+}

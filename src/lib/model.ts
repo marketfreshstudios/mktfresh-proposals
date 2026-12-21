@@ -507,3 +507,7 @@ export function check(
 ): asserts condition {
   if (!condition) throw new AppError(status, message);
 }
+/** Shown when someone signed in to the workspace tries to act on a client
+ * link. The client signs, chooses and asks from their own browser. */
+export const TEAM_VIEWER_MESSAGE =
+  "You’re signed in to this workspace, so you can view this proposal but not sign or respond for the client.";

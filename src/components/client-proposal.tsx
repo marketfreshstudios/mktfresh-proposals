@@ -282,8 +282,16 @@ function NewClientFlow({
       ),
     [p?.content, p?.quote, p?.variables],
   );
+  // Someone signed in to this workspace opened the client link. They can
+  // read it, but signing, choices and questions stay with the client.
+  const teamView = !preview && !!p?.team_viewer;
+  const viewOnly = preview || teamView;
   const canAsk =
-    !!p && ["sent", "viewed"].includes(p.status) && !signed && !stale;
+    !!p &&
+    !teamView &&
+    ["sent", "viewed"].includes(p.status) &&
+    !signed &&
+    !stale;
   const recurring =
     !!p &&
     quoteSublines(p.quote as QuoteItem[]).some(
@@ -576,7 +584,7 @@ function NewClientFlow({
     };
   }, [review, stale, p?.quote.length, phone]);
   async function submit(path: string, data: unknown) {
-    if (preview) throw new Error("Preview cannot submit client actions");
+    if (viewOnly) throw new Error("Preview cannot submit client actions");
     return api<PublicProposal>(`/api/public/${token}/${path}`, {
       method: "POST",
       headers,
@@ -620,7 +628,7 @@ function NewClientFlow({
         p.currency,
       ),
     });
-    if (preview) {
+    if (viewOnly) {
       setTermsNotice(term ?? null);
       return;
     }
@@ -1054,6 +1062,22 @@ function NewClientFlow({
           </div>
         ) : (
           <>
+            {teamView && (
+              <div className="flow-team-view">
+                <Banner
+                  title="You’re viewing this as a team member"
+                  action={
+                    <a className="btn secondary" href={`/proposals/${p.id}`}>
+                      Open in Yeswell
+                    </a>
+                  }
+                >
+                  You’re signed in to {p.company.name || brand.name} on this
+                  browser, so signing and choices are turned off. Your client
+                  signs from the link you sent them.
+                </Banner>
+              </div>
+            )}
             {error && (
               <Banner
                 title={signed ? "Your proposal is signed" : "Please try again"}
@@ -1290,14 +1314,16 @@ function NewClientFlow({
                   contactName={contact.name}
                   contactEmail={contact.email}
                   company={brand.name}
-                  blocked={stale || busy || missingChoice}
+                  blocked={stale || busy || missingChoice || teamView}
                   blockedReason={
-                    missingChoice
-                      ? "Go back and choose one item in each choice group."
-                      : undefined
+                    teamView
+                      ? "Team members can’t sign for the client."
+                      : missingChoice
+                        ? "Go back and choose one item in each choice group."
+                        : undefined
                   }
                   onSign={async (value) => {
-                    if (preview || stale || busy) return;
+                    if (viewOnly || stale || busy) return;
                     try {
                       const valueP = await submit("sign", value);
                       setP(valueP);
@@ -1475,9 +1501,9 @@ function NewClientFlow({
                       <DialogActions>
                         <Button
                           variant="danger"
-                          disabled={preview || busy || !declineReady}
+                          disabled={viewOnly || busy || !declineReady}
                           onClick={async () => {
-                            if (preview || pending.current || !declineReady)
+                            if (viewOnly || pending.current || !declineReady)
                               return;
                             pending.current = true;
                             setBusy(true);
@@ -1521,7 +1547,7 @@ function NewClientFlow({
                         </Button>
                       )}
                       <Button
-                        disabled={preview || stale}
+                        disabled={viewOnly || stale}
                         onClick={() => setDeclining(true)}
                       >
                         Decline this proposal
