@@ -98,6 +98,7 @@ import { ReassignmentService } from "./reassignment";
 import { TeamWorkConflict } from "./team";
 import { teamService } from "./team-runtime";
 import { StaffPasswordRequired, validateStaffMembership } from "./staff-access";
+import { clientActionBlocked, teamViewer } from "./team-viewer";
 import { setStaffPassword } from "./staff-password";
 import {
   clearStaffIdentity,
@@ -211,6 +212,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   AppError,
+  TEAM_VIEWER_MESSAGE,
   ClientSchema,
   ItemSchema,
   BillingLineSchema,
@@ -814,6 +816,11 @@ async function handleRoute(
         !cookie(req, "proposal_session") &&
         !cookie(req, "proposal_refresh") &&
         !req.headers.has("authorization");
+      // Someone signed in to this workspace can read the client link but
+      // never sign, choose or answer for the client (owner, 21 Dec).
+      const isTeamViewer = teamViewer(req);
+      if (isTeamViewer && clientActionBlocked(method, action, path[3]))
+        throw new AppError(403, TEAM_VIEWER_MESSAGE);
       const qbo = rt.worker?.providers?.qbo;
       const qboConnected =
         qbo instanceof QboProvider &&
@@ -823,6 +830,7 @@ async function handleRoute(
           qboConnected,
           showPoweredBy: workspaceBrand?.show_powered_by !== false,
           engagementAllowed,
+          teamViewer: isTeamViewer,
         });
       if (method === "GET" && action === "brand") {
         const p = await rt.repo.byToken(token);
