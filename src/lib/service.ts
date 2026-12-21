@@ -1567,6 +1567,7 @@ export function publicResult(
     qboConnected?: boolean;
     showPoweredBy?: boolean;
     engagementAllowed?: boolean;
+    teamViewer?: boolean;
   },
 ) {
   p = publishedPresentation(p);
@@ -1574,6 +1575,7 @@ export function publicResult(
   return {
     id: p.id,
     engagement_allowed: options?.engagementAllowed === true,
+    ...(options?.teamViewer ? { team_viewer: true } : {}),
     show_powered_by:
       options?.showPoweredBy ?? p.workspace_settings?.show_powered_by !== false,
     quote: cloneQuote(v.quote).map(
