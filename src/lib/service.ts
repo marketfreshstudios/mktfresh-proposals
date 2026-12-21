@@ -1091,6 +1091,88 @@ export class ProposalService {
         );
     });
   }
+  /** Change or remove the expiry date from the proposal overview (owner,
+   * 21 Dec). A sent link gets the new date right away, without publishing
+   * unrelated edits still in progress; an expired one reopens. */
+  async setExpiry(
+    id: string,
+    revision: number,
+    validUntil: string | null,
+    actor: Actor,
+  ) {
+    check(
+      actor.actor.startsWith("staff:"),
+      "Staff authorization required",
+      403,
+    );
+    const now = this.clock();
+    return mutate(this.repo, id, (p) => {
+      check(
+        p.revision === revision,
+        "Proposal changed; reload and try again",
+        409,
+      );
+      check(
+        p.source === "native" &&
+          !p.archived_at &&
+          !p.signers.length &&
+          !p.versions.some((v) => v.frozen) &&
+          ["draft", "sent", "viewed", "expired"].includes(p.status),
+        "The expiry date can only be changed on unsigned proposals that are still open or expired",
+        409,
+      );
+      const next = validUntil === null ? null : new Date(validUntil);
+      check(
+        next === null || !Number.isNaN(next.getTime()),
+        "Choose a valid date",
+      );
+      check(
+        next === null || next.getTime() > now.getTime(),
+        "Choose a date in the future",
+      );
+      const value = next ? next.toISOString() : null;
+      const previous =
+        p.status === "draft" ? p.valid_until : publishedExpiry(p);
+      if (previous === value && p.valid_until === value) return;
+      p.valid_until = value;
+      const at = now.toISOString();
+      const meta: Record<string, unknown> = {
+        previous_valid_until: previous ?? null,
+        valid_until: value,
+      };
+      if (p.status !== "draft" && p.versions.length) {
+        p.published_state = {
+          ...(p.published_state ?? publicationState(p)),
+          valid_until: value,
+        };
+        // The published document shows the date ("Valid until …"), so it
+        // gets a new version that differs from the last only in that date.
+        const last = p.versions.at(-1)!;
+        const live = publishedPresentation(p);
+        const map = variables(live, last.quote);
+        const version = {
+          ...structuredClone(last),
+          id: randomUUID(),
+          version_no: last.version_no + 1,
+          created_at: at,
+          frozen: false,
+          variables_resolved: {
+            ...last.variables_resolved,
+            "proposal.valid_until": map["proposal.valid_until"],
+            "proposal.validity": map["proposal.validity"],
+          },
+        };
+        version.content_hash = versionHash(version);
+        p.versions.push(version);
+        meta.version = version.version_no;
+        if (p.status === "expired") {
+          p.status = p.first_viewed_at ? "viewed" : "sent";
+          meta.reopened = true;
+        }
+      }
+      event(p, "expiry_changed", actor, meta, at);
+    });
+  }
   async setAutomaticReminders(
     id: string,
     revision: number,

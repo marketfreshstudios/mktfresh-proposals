@@ -3208,6 +3208,25 @@ async function handleRoute(
       }
       if (method === "GET" && action === "emails")
         return json(await proposalEmailLog(rt.repo, id));
+      if (method === "POST" && action === "expiry") {
+        const input = z
+          .object({
+            revision: z.number().int().nonnegative(),
+            valid_until: z.string().max(40).nullable(),
+          })
+          .strict()
+          .parse(await body(req));
+        return json(
+          await rt.service.forRead(
+            await rt.service.setExpiry(
+              id,
+              input.revision,
+              input.valid_until,
+              user,
+            ),
+          ),
+        );
+      }
       if (method === "POST" && action === "reminders") {
         const input = z
           .object({

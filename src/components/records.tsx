@@ -63,6 +63,7 @@ import {
 import { clientReminderAllowed, dueClientReminders } from "../lib/reminders";
 import { afterLocalDays } from "../lib/reminder-time";
 import { ReassignDialog } from "./reassign-proposal";
+import { canChangeExpiry, ExpiryDialog } from "./expiry-dialog";
 import {
   canChangeClient,
   ProposalClientDialog,
@@ -2641,6 +2642,7 @@ export function RecordV4({
   const [share, setShare] = useState(false),
     [reminderBusy, setReminderBusy] = useState(false),
     [editContact, setEditContact] = useState(false),
+    [expiryOpen, setExpiryOpen] = useState(false),
     [clientDialog, setClientDialog] = useState<"duplicate" | "change" | null>(
       null,
     );
@@ -3528,6 +3530,14 @@ export function RecordV4({
       }}
     />
   );
+  const changeExpiry = canChangeExpiry(p) && (
+    <Button
+      className="record-change-client record-change-expiry"
+      onClick={() => setExpiryOpen(true)}
+    >
+      Change date
+    </Button>
+  );
   const contactAction = (contactEditable || canChangeClient(p)) && (
     <span className="record-client-actions">
       {contactEditable && (
@@ -3586,7 +3596,7 @@ export function RecordV4({
           : data.settings?.default_validity_days
             ? `${data.settings.default_validity_days} days after sending`
             : "No expiry",
-        undefined,
+        changeExpiry || undefined,
         "record-details-expires",
       ),
     );
@@ -3610,14 +3620,19 @@ export function RecordV4({
           "expires",
           "Expires",
           expires ? dateOnly(expires) : "No expiry",
-          expired ? (
-            <span className="record-fact-danger">Expired</span>
-          ) : daysLeft !== null ? (
-            daysLeft <= 0 ? (
-              "Today"
-            ) : (
-              `In ${withCount(daysLeft, "day")}`
-            )
+          expired || daysLeft !== null || changeExpiry ? (
+            <>
+              {expired ? (
+                <span className="record-fact-danger">Expired</span>
+              ) : daysLeft !== null ? (
+                daysLeft <= 0 ? (
+                  "Today"
+                ) : (
+                  `In ${withCount(daysLeft, "day")}`
+                )
+              ) : null}
+              {changeExpiry}
+            </>
           ) : undefined,
           "record-details-expires",
         ),
@@ -4612,6 +4627,14 @@ export function RecordV4({
             setEditContact(false);
             onChanged(await api<Proposal>(`/api/proposals/${p.id}`));
           }}
+        />
+      )}
+      {expiryOpen && (
+        <ExpiryDialog
+          proposal={p}
+          timezone={timezone}
+          onClose={() => setExpiryOpen(false)}
+          onChanged={onChanged}
         />
       )}
       {clientDialog && (
