@@ -840,6 +840,12 @@ async function handleRoute(
         // only the business name and look until the password is accepted.
         const locked =
           !!p.password_hash && !passwordMatches(password, p.password_hash);
+        // Security check 2027-01: a wrong password is a 401 here too, so the
+        // client-link limiter counts it. Without this, /brand answered every
+        // guess with 200 and became an unthrottled password oracle. Page loads
+        // that send no password still get the locked look below.
+        if (locked && password)
+          check(false, "Proposal password required", 401);
         if (path[3] === "sender-photo") {
           check(
             p.sender?.photo_path && p.sender.user_id,
