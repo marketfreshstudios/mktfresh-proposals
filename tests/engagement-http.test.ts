@@ -216,6 +216,15 @@ it("a password-protected link's brand shows only the business look until the pas
     /Sam Sender|sam@studio\.test|Founder|555-0100|sender-photo/,
   );
   expect(locked.contact).toBeUndefined();
+  // A wrong password is a 401 (which the link limiter counts), not a
+  // 200 that says locked, so /brand can't be used to test guesses.
+  const wrong = await req(`public/${token}/brand`, undefined, {
+    "x-proposal-password": "wrong-password",
+  });
+  expect(wrong.status).toBe(401);
+  expect(JSON.stringify(await wrong.json())).not.toMatch(
+    /Sam Sender|sam@studio\.test|Founder|555-0100/,
+  );
   // The photo needs the key that only comes with the unlocked proposal.
   expect((await req(`public/${token}/brand/sender-photo`)).status).toBe(404);
   const open = await (
